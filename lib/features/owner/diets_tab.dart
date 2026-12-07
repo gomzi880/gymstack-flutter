@@ -1,0 +1,353 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import '../../app/theme/app_colors.dart';
+import '../../core/network/api_service.dart';
+import '../../core/utils/image_url_helper.dart';
+import '../../data/models/models.dart';
+import '../shared/widgets/plan_details_dialog.dart';
+
+/// Exact Flutter replica of `tab_diets.xml` + `item_diet.xml` + `DietsAdapter.kt`.
+class DietsTab extends StatefulWidget {
+  const DietsTab({super.key});
+
+  @override
+  State<DietsTab> createState() => _DietsTabState();
+}
+
+class _DietsTabState extends State<DietsTab> {
+  List<DietPlan> _allDiets = [];
+  String _activeFilter = 'All'; // All | Loss | Maintenance | Bulking
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDiets();
+  }
+
+  Future<void> _loadDiets() async {
+    setState(() => _loading = true);
+    try {
+      final list = await ApiService.instance.getDiets();
+      if (!mounted) return;
+      setState(() {
+        _allDiets = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Diets templates error: ${ApiService.extractError(e)}'),
+        ),
+      );
+    }
+  }
+
+  List<DietPlan> get _filteredDiets {
+    switch (_activeFilter) {
+      case 'Loss':
+        return _allDiets
+            .where((d) => ImageUrlHelper.parseCalories(d.calorieTarget) < 2000)
+            .toList();
+      case 'Maintenance':
+        return _allDiets.where((d) {
+          final cal = ImageUrlHelper.parseCalories(d.calorieTarget);
+          return cal >= 2000 && cal <= 2500;
+        }).toList();
+      case 'Bulking':
+        return _allDiets
+            .where((d) => ImageUrlHelper.parseCalories(d.calorieTarget) > 2500)
+            .toList();
+      default:
+        return _allDiets;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filteredDiets;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Diet Templates',
+            style: TextStyle(
+              color: AppColors.textMain,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Design calorie target templates and meal plans',
+            style: TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _DietFilterPill(
+                  label: 'All',
+                  selected: _activeFilter == 'All',
+                  leftRounded: true,
+                  onTap: () => setState(() => _activeFilter = 'All'),
+                ),
+                const SizedBox(width: 4),
+                _DietFilterPill(
+                  label: 'Weight Loss',
+                  selected: _activeFilter == 'Loss',
+                  onTap: () => setState(() => _activeFilter = 'Loss'),
+                ),
+                const SizedBox(width: 4),
+                _DietFilterPill(
+                  label: 'Maintenance',
+                  selected: _activeFilter == 'Maintenance',
+                  onTap: () => setState(() => _activeFilter = 'Maintenance'),
+                ),
+                const SizedBox(width: 4),
+                _DietFilterPill(
+                  label: 'Bulking',
+                  selected: _activeFilter == 'Bulking',
+                  rightRounded: true,
+                  onTap: () => setState(() => _activeFilter = 'Bulking'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _loading
+                ? const Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.primaryBlue),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadDiets,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 80),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final diet = filtered[index];
+                        final calText = diet.calorieTarget ?? '2000';
+                        final calories = ImageUrlHelper.parseCalories(calText);
+                        final category = ImageUrlHelper.dietCategory(calories);
+                        final bannerUrl = ImageUrlHelper.dietBannerUrl(calories);
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceWhite,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.borderLight),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x0D000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 120,
+                                width: double.infinity,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    CachedNetworkImage(
+                                      imageUrl: bannerUrl,
+                                      fit: BoxFit.cover,
+                                      placeholder: (_, __) => Image.asset(
+                                        'assets/images/welcome_hero.png',
+                                        fit: BoxFit.cover,
+                                      ),
+                                      errorWidget: (_, __, ___) => Image.asset(
+                                        'assets/images/welcome_hero.png',
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 12,
+                                      left: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.primaryBlue,
+                                          borderRadius: BorderRadius.only(
+                                            topRight: Radius.circular(16),
+                                            bottomRight: Radius.circular(16),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '$calText KCAL'.toUpperCase(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      diet.name,
+                                      style: const TextStyle(
+                                        color: AppColors.textMain,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          size: 14,
+                                          color: AppColors.warningYellow,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '$calText kcal',
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        Container(
+                                          width: 1,
+                                          height: 10,
+                                          color: AppColors.borderLight,
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.info_outline,
+                                          size: 14,
+                                          color: AppColors.warningYellow,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          category,
+                                          style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 36,
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          showPlanDetailsDialog(
+                                            context,
+                                            title: diet.name,
+                                            badge: '$calText KCAL',
+                                            contentHtml: diet.description ??
+                                                'No description provided.',
+                                          );
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              AppColors.warningYellow,
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'VIEW PLAN',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DietFilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool leftRounded;
+  final bool rightRounded;
+  final VoidCallback onTap;
+
+  const _DietFilterPill({
+    required this.label,
+    required this.selected,
+    this.leftRounded = false,
+    this.rightRounded = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.only(
+      topLeft: leftRounded ? const Radius.circular(16) : Radius.zero,
+      bottomLeft: leftRounded ? const Radius.circular(16) : Radius.zero,
+      topRight: rightRounded ? const Radius.circular(16) : Radius.zero,
+      bottomRight: rightRounded ? const Radius.circular(16) : Radius.zero,
+    );
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryBlue
+              : AppColors.welcomeSurfaceLowest,
+          borderRadius: radius,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : AppColors.mutedIconGrey,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}

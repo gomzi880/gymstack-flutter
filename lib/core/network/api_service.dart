@@ -1,0 +1,235 @@
+import 'package:dio/dio.dart';
+import '../../data/models/models.dart';
+import 'api_client.dart';
+
+class ApiService {
+  ApiService._();
+  static final ApiService instance = ApiService._();
+
+  Dio get _dio => ApiClient.instance.dio;
+
+  // --- Auth & Accounts ---
+
+  Future<LoginResponse> login(String email, String password) async {
+    final res = await _dio.post('login', data: {
+      'email': email,
+      'password': password,
+    });
+    return LoginResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<LoginResponse> register(Map<String, String> payload) async {
+    final res = await _dio.post('register', data: payload);
+    return LoginResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> checkEmail(String email) async {
+    final res = await _dio.post('check-email', data: {'email': email});
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  // --- Locations ---
+
+  Future<List<StateResponse>> getStates() async {
+    final res = await _dio.get('locations/states');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(StateResponse.fromJson)
+        .toList();
+  }
+
+  Future<List<CityResponse>> getCities(String state) async {
+    final res = await _dio.get('locations/cities/${Uri.encodeComponent(state)}');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(CityResponse.fromJson)
+        .toList();
+  }
+
+  // --- Dashboard & Financial Stats ---
+
+  Future<DashboardStatsResponse> getDashboardStats() async {
+    final res = await _dio.get('dashboard/stats');
+    return DashboardStatsResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- Members Management ---
+
+  Future<List<Member>> getAllMembers() async {
+    final res = await _dio.get('members');
+    final list = res.data as List;
+    return list.whereType<Map<String, dynamic>>().map(Member.fromJson).toList();
+  }
+
+  Future<Member> getMemberDetails(int id) async {
+    final res = await _dio.get('members/$id');
+    return Member.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Member> updateMember(int id, Map<String, dynamic> data) async {
+    final res = await _dio.put('members/$id', data: data);
+    return Member.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Member> updateMemberPhoto(int id, String filePath, String fileName) async {
+    final formData = FormData.fromMap({
+      '_method': 'PUT',
+      'image': await MultipartFile.fromFile(filePath, filename: fileName),
+    });
+    final res = await _dio.post('members/$id', data: formData);
+    return Member.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Member> createMember(Map<String, String> data) async {
+    final res = await _dio.post('members', data: data);
+    return Member.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> assignMembership(int id, Map<String, String> data) async {
+    final res = await _dio.post('members/$id/assign-membership', data: data);
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> sendAlert(int id, Map<String, String> data) async {
+    final res = await _dio.post('members/$id/send-alert', data: data);
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<List<Member>> getUpcomingDues() async {
+    final res = await _dio.get('members-expiring');
+    final list = res.data as List;
+    return list.whereType<Map<String, dynamic>>().map(Member.fromJson).toList();
+  }
+
+  Future<SimpleResponse> sendFeeReminder(int id) async {
+    final res = await _dio.post('members-membership/$id/send-reminder');
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- Memberships Plans ---
+
+  Future<List<MembershipPlan>> getMemberships() async {
+    final res = await _dio.get('memberships');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(MembershipPlan.fromJson)
+        .toList();
+  }
+
+  Future<MembershipPlan> createMembership(MembershipPlan plan) async {
+    final res = await _dio.post('memberships', data: plan.toJson());
+    return MembershipPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- POS & Store Products ---
+
+  Future<List<Product>> getProducts() async {
+    final res = await _dio.get('products');
+    final list = res.data as List;
+    return list.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
+  }
+
+  Future<SimpleResponse> toggleProductVisibility(int id) async {
+    final res = await _dio.post('products/$id/toggle-visibility');
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- Workouts & Diets ---
+
+  Future<List<WorkoutPlan>> getWorkouts() async {
+    final res = await _dio.get('workouts');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(WorkoutPlan.fromJson)
+        .toList();
+  }
+
+  Future<WorkoutPlan> createWorkout(WorkoutPlan workout) async {
+    final res = await _dio.post('workouts', data: workout.toJson());
+    return WorkoutPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<List<DietPlan>> getDiets() async {
+    final res = await _dio.get('diets');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(DietPlan.fromJson)
+        .toList();
+  }
+
+  Future<DietPlan> createDiet(DietPlan diet) async {
+    final res = await _dio.post('diets', data: diet.toJson());
+    return DietPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- Measurements ---
+
+  Future<BodyMeasurement> createBodyMeasurement(BodyMeasurement measurement) async {
+    final res = await _dio.post('body-measurements', data: measurement.toJson());
+    return BodyMeasurement.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  // --- Member Portal Specific Routes ---
+
+  Future<MemberLoginResponse> memberLogin(String mobile, String dob) async {
+    final res = await _dio.post('member-portal/login', data: {
+      'mobile': mobile,
+      'dob': dob,
+    });
+    return MemberLoginResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<MemberProfileResponse> getMemberProfile(int id) async {
+    final res = await _dio.get('member-portal/profile/$id');
+    return MemberProfileResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> checkIn(Map<String, String> payload) async {
+    final res = await _dio.post('member/check-in', data: payload);
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<List<NotificationItem>> getNotifications(String memberId) async {
+    final res = await _dio.get('member-portal/notifications/$memberId');
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(NotificationItem.fromJson)
+        .toList();
+  }
+
+  Future<SimpleResponse> markNotificationAsRead(int notificationId) async {
+    final res = await _dio.post('member-portal/notifications/$notificationId/read');
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<List<Product>> getStoreCatalog(String memberId) async {
+    final res = await _dio.get('member-portal/store/$memberId');
+    final list = res.data as List;
+    return list.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
+  }
+
+  Future<SimpleResponse> requestProduct(Map<String, String> payload) async {
+    final res = await _dio.post('member-portal/request-product', data: payload);
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  static String extractError(Object e, {String fallback = 'Request failed.'}) {
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+      if (data is String && data.isNotEmpty) {
+        return data;
+      }
+      if (e.message != null) return e.message!;
+    }
+    return fallback;
+  }
+}

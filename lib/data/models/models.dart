@@ -1,0 +1,548 @@
+class GymDetails {
+  final int id;
+  final String name;
+  final String? address;
+  final String? phone;
+
+  GymDetails({
+    this.id = 0,
+    this.name = '',
+    this.address,
+    this.phone,
+  });
+
+  factory GymDetails.fromJson(Map<String, dynamic> json) {
+    return GymDetails(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      address: json['address']?.toString(),
+      phone: json['phone']?.toString(),
+    );
+  }
+}
+
+class User {
+  final int id;
+  final String name;
+  final String email;
+  final String? role;
+  final String? gymName;
+
+  User({
+    this.id = 0,
+    this.name = '',
+    this.email = '',
+    this.role,
+    this.gymName,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      role: json['role']?.toString(),
+      gymName: json['gym_name']?.toString(),
+    );
+  }
+}
+
+class LoginResponse {
+  final String? accessToken;
+  final String? token;
+  final User? user;
+  final GymDetails? gym;
+  final Member? member;
+  final String? role;
+
+  LoginResponse({
+    this.accessToken,
+    this.token,
+    this.user,
+    this.gym,
+    this.member,
+    this.role,
+  });
+
+  factory LoginResponse.fromJson(Map<String, dynamic> json) {
+    return LoginResponse(
+      accessToken: json['access_token']?.toString(),
+      token: json['token']?.toString(),
+      user: json['user'] is Map<String, dynamic>
+          ? User.fromJson(json['user'] as Map<String, dynamic>)
+          : null,
+      gym: json['gym'] is Map<String, dynamic>
+          ? GymDetails.fromJson(json['gym'] as Map<String, dynamic>)
+          : null,
+      member: json['member'] is Map<String, dynamic>
+          ? Member.fromJson(json['member'] as Map<String, dynamic>)
+          : null,
+      role: json['role']?.toString(),
+    );
+  }
+}
+
+class Invoice {
+  final int id;
+  final String? date;
+  final double amount;
+  final double paidAmount;
+  final double balance;
+  final String? status;
+  final String? paymentMode;
+
+  Invoice({
+    this.id = 0,
+    this.date,
+    this.amount = 0.0,
+    this.paidAmount = 0.0,
+    this.balance = 0.0,
+    this.status,
+    this.paymentMode,
+  });
+
+  factory Invoice.fromJson(Map<String, dynamic> json) {
+    return Invoice(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      date: json['date']?.toString(),
+      amount: _toDouble(json['amount']),
+      paidAmount: _toDouble(json['paid_amount']),
+      balance: _toDouble(json['balance']),
+      status: json['status']?.toString(),
+      paymentMode: json['payment_mode']?.toString(),
+    );
+  }
+}
+
+class Member {
+  final int id;
+  final String? memberId;
+  final String name;
+  final String? email;
+  final String? mobile;
+  final String? phone;
+  final String? gender;
+  final String? group;
+  final String? bloodGroup;
+  final String? address;
+  final String? dob;
+  final String? status;
+  final String? membershipName;
+  final String? membershipEndDate;
+  final double? dueAmount;
+  final String? imagePath;
+  final List<Invoice>? invoices;
+  final List<BodyMeasurement>? bodyMeasurements;
+  final WorkoutPlan? workoutPlan;
+  final DietPlan? dietPlan;
+
+  Member({
+    this.id = 0,
+    this.memberId,
+    this.name = '',
+    this.email,
+    this.mobile,
+    this.phone,
+    this.gender,
+    this.group,
+    this.bloodGroup,
+    this.address,
+    this.dob,
+    this.status = 'Active',
+    this.membershipName,
+    this.membershipEndDate,
+    this.dueAmount = 0.0,
+    this.imagePath,
+    this.invoices,
+    this.bodyMeasurements,
+    this.workoutPlan,
+    this.dietPlan,
+  });
+
+  factory Member.fromJson(Map<String, dynamic> json) {
+    return Member(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      memberId: json['member_id']?.toString(),
+      name: json['name']?.toString() ?? '',
+      email: json['email']?.toString(),
+      mobile: json['mobile']?.toString(),
+      phone: json['phone']?.toString(),
+      gender: json['gender']?.toString(),
+      group: json['group']?.toString(),
+      bloodGroup: json['blood_group']?.toString(),
+      address: json['address']?.toString(),
+      dob: json['dob']?.toString(),
+      status: json['status']?.toString() ?? 'Active',
+      membershipName: json['MembershipName']?.toString(),
+      membershipEndDate: json['date']?.toString(),
+      dueAmount: json['balance_amount'] == null
+          ? 0.0
+          : _toDouble(json['balance_amount']),
+      imagePath: json['image_path']?.toString(),
+      invoices: (json['invoices'] as List?)
+          ?.whereType<Map<String, dynamic>>()
+          .map(Invoice.fromJson)
+          .toList(),
+      bodyMeasurements: (json['body_measurements'] as List?)
+          ?.whereType<Map<String, dynamic>>()
+          .map(BodyMeasurement.fromJson)
+          .toList(),
+      workoutPlan: json['workout_plan'] is Map<String, dynamic>
+          ? WorkoutPlan.fromJson(json['workout_plan'] as Map<String, dynamic>)
+          : null,
+      dietPlan: json['diet_plan'] is Map<String, dynamic>
+          ? DietPlan.fromJson(json['diet_plan'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class StateResponse {
+  final int id;
+  final String name;
+
+  StateResponse({required this.id, required this.name});
+
+  factory StateResponse.fromJson(Map<String, dynamic> json) {
+    return StateResponse(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+    );
+  }
+}
+
+class CityResponse {
+  final int id;
+  final String name;
+
+  CityResponse({required this.id, required this.name});
+
+  factory CityResponse.fromJson(Map<String, dynamic> json) {
+    return CityResponse(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+    );
+  }
+}
+
+class StatsDetails {
+  final int totalMembers;
+  final int activeMembers;
+  final double revenueCollected;
+  final double netProfit;
+  final double totalInvoiced;
+  final double totalExpenses;
+  final int expiringMemberships;
+
+  StatsDetails({
+    this.totalMembers = 0,
+    this.activeMembers = 0,
+    this.revenueCollected = 0.0,
+    this.netProfit = 0.0,
+    this.totalInvoiced = 0.0,
+    this.totalExpenses = 0.0,
+    this.expiringMemberships = 0,
+  });
+
+  factory StatsDetails.fromJson(Map<String, dynamic> json) {
+    return StatsDetails(
+      totalMembers: (json['total_members'] as num?)?.toInt() ?? 0,
+      activeMembers: (json['active_members'] as num?)?.toInt() ?? 0,
+      revenueCollected: _toDouble(json['revenue_collected']),
+      netProfit: _toDouble(json['net_profit']),
+      totalInvoiced: _toDouble(json['total_invoiced']),
+      totalExpenses: _toDouble(json['total_expenses']),
+      expiringMemberships: (json['expiring_memberships'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class DashboardStatsResponse {
+  final StatsDetails? stats;
+
+  DashboardStatsResponse({this.stats});
+
+  factory DashboardStatsResponse.fromJson(Map<String, dynamic> json) {
+    return DashboardStatsResponse(
+      stats: json['stats'] is Map<String, dynamic>
+          ? StatsDetails.fromJson(json['stats'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class MembershipPlan {
+  final int id;
+  final String name;
+  final double price;
+  final int durationMonths;
+  final String? description;
+
+  MembershipPlan({
+    this.id = 0,
+    this.name = '',
+    this.price = 0.0,
+    this.durationMonths = 1,
+    this.description,
+  });
+
+  factory MembershipPlan.fromJson(Map<String, dynamic> json) {
+    return MembershipPlan(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      price: _toDouble(json['price']),
+      durationMonths: (json['duration'] as num?)?.toInt() ?? 1,
+      description: json['description']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'price': price,
+        'duration': durationMonths,
+        'description': description,
+      };
+}
+
+class Product {
+  final int id;
+  final String name;
+  final double price;
+  final int stock;
+  final String? barcode;
+  final String? imagePath;
+  final dynamic isVisibleToMembers;
+
+  Product({
+    this.id = 0,
+    this.name = '',
+    this.price = 0.0,
+    this.stock = 0,
+    this.barcode,
+    this.imagePath,
+    this.isVisibleToMembers,
+  });
+
+  bool get isVisible {
+    final vis = isVisibleToMembers;
+    if (vis is bool) return vis;
+    if (vis is num) return vis.toInt() == 1;
+    if (vis is String) return vis == '1' || vis.toLowerCase() == 'true';
+    return vis == null;
+  }
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    return Product(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      price: _toDouble(json['price']),
+      stock: (json['stock'] as num?)?.toInt() ?? 0,
+      barcode: json['barcode']?.toString(),
+      imagePath: json['image_path']?.toString(),
+      isVisibleToMembers: json['is_visible_to_members'],
+    );
+  }
+}
+
+class WorkoutPlan {
+  final int id;
+  final String name;
+  final String? level;
+  final String? duration;
+  final String? description;
+  final String? exercises;
+
+  WorkoutPlan({
+    this.id = 0,
+    this.name = '',
+    this.level = 'Beginner',
+    this.duration,
+    this.description,
+    this.exercises,
+  });
+
+  factory WorkoutPlan.fromJson(Map<String, dynamic> json) {
+    return WorkoutPlan(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      level: json['level']?.toString() ?? 'Beginner',
+      duration: json['duration']?.toString(),
+      description: json['description']?.toString(),
+      exercises: json['exercises']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'level': level,
+        'duration': duration,
+        'description': description,
+        'exercises': exercises,
+      };
+}
+
+class DietPlan {
+  final int id;
+  final String name;
+  final String? calorieTarget;
+  final String? description;
+
+  DietPlan({
+    this.id = 0,
+    this.name = '',
+    this.calorieTarget,
+    this.description,
+  });
+
+  factory DietPlan.fromJson(Map<String, dynamic> json) {
+    return DietPlan(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: json['name']?.toString() ?? '',
+      calorieTarget: json['calorie_target']?.toString(),
+      description: json['description']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'calorie_target': calorieTarget,
+        'description': description,
+      };
+}
+
+class NotificationItem {
+  final int id;
+  final String title;
+  final String message;
+  final String? type;
+  final bool isRead;
+  final String? createdAt;
+
+  NotificationItem({
+    this.id = 0,
+    this.title = '',
+    this.message = '',
+    this.type = 'product_request',
+    this.isRead = false,
+    this.createdAt,
+  });
+
+  factory NotificationItem.fromJson(Map<String, dynamic> json) {
+    final readVal = json['is_read'];
+    final readBool = readVal is bool
+        ? readVal
+        : (readVal is num ? readVal.toInt() == 1 : readVal == '1');
+    return NotificationItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: json['title']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      type: json['type']?.toString() ?? 'product_request',
+      isRead: readBool,
+      createdAt: json['created_at']?.toString(),
+    );
+  }
+}
+
+class BodyMeasurement {
+  final int id;
+  final int memberId;
+  final String metric;
+  final String value;
+  final String unit;
+  final String? date;
+
+  BodyMeasurement({
+    this.id = 0,
+    this.memberId = 0,
+    this.metric = 'Weight',
+    this.value = '',
+    this.unit = 'kg',
+    this.date,
+  });
+
+  factory BodyMeasurement.fromJson(Map<String, dynamic> json) {
+    return BodyMeasurement(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      memberId: (json['member_id'] as num?)?.toInt() ?? 0,
+      metric: json['metric']?.toString() ?? 'Weight',
+      value: json['value']?.toString() ?? '',
+      unit: json['unit']?.toString() ?? 'kg',
+      date: json['date']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'member_id': memberId,
+        'metric': metric,
+        'value': value,
+        'unit': unit,
+        'date': date,
+      };
+}
+
+class MemberLoginResponse {
+  final bool success;
+  final String? message;
+  final Member? member;
+
+  MemberLoginResponse({
+    required this.success,
+    this.message,
+    this.member,
+  });
+
+  factory MemberLoginResponse.fromJson(Map<String, dynamic> json) {
+    return MemberLoginResponse(
+      success: json['success'] == true,
+      message: json['message']?.toString(),
+      member: json['member'] is Map<String, dynamic>
+          ? Member.fromJson(json['member'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class MemberProfileResponse {
+  final Member? member;
+  final WorkoutPlan? workoutPlan;
+  final DietPlan? dietPlan;
+
+  MemberProfileResponse({
+    this.member,
+    this.workoutPlan,
+    this.dietPlan,
+  });
+
+  factory MemberProfileResponse.fromJson(Map<String, dynamic> json) {
+    return MemberProfileResponse(
+      member: json['member'] is Map<String, dynamic>
+          ? Member.fromJson(json['member'] as Map<String, dynamic>)
+          : null,
+      workoutPlan: json['workout_plan'] is Map<String, dynamic>
+          ? WorkoutPlan.fromJson(json['workout_plan'] as Map<String, dynamic>)
+          : null,
+      dietPlan: json['diet_plan'] is Map<String, dynamic>
+          ? DietPlan.fromJson(json['diet_plan'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class SimpleResponse {
+  final String? message;
+
+  SimpleResponse({this.message});
+
+  factory SimpleResponse.fromJson(Map<String, dynamic> json) {
+    return SimpleResponse(message: json['message']?.toString());
+  }
+}
+
+double _toDouble(dynamic value) {
+  if (value == null) return 0.0;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString()) ?? 0.0;
+}

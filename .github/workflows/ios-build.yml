@@ -1,0 +1,46 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    name: Build GymStack iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis & tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA for Sideloadly / AltStore
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r GymStack-unsigned.ipa Payload
+
+      - name: Upload GymStack-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GymStack-unsigned-ipa
+          path: build/ios/ipa/GymStack-unsigned.ipa
+          retention-days: 30
