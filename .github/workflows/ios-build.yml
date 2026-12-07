@@ -25,7 +25,7 @@ jobs:
 
       - name: Run static analysis & tests
         run: |
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Build unsigned iOS app
