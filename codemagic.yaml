@@ -9,7 +9,9 @@ workflows:
       cocoapods: default
     scripts:
       - name: Get Flutter packages
-        script: flutter pub get
+        script: |
+          rm -f pubspec.lock
+          flutter pub get
       - name: Run tests
         script: flutter test
       - name: Build unsigned iOS app
@@ -40,7 +42,9 @@ workflows:
       - name: Set up code signing settings on Xcode project
         script: xcode-project use-profiles
       - name: Get Flutter packages
-        script: flutter pub get
+        script: |
+          rm -f pubspec.lock
+          flutter pub get
       - name: Install CocoaPods
         script: |
           find . -name "Podfile" -execdir pod install \;
