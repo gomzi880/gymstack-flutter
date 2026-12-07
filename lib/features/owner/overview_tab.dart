@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
+import '../../core/services/location_service.dart';
 import '../../data/models/models.dart';
+import '../shared/widgets/status_alert_dialog.dart';
 import 'pending_dues_screen.dart';
 
 /// Exact Flutter replica of `tab_overview.xml` and `MainActivity.showOverviewTab()`.
@@ -11,6 +13,7 @@ class OverviewTab extends StatefulWidget {
   final VoidCallback onDietsTap;
   final VoidCallback onSendAlertShortcutTap;
   final void Function(String tabKey)? onNavigateTab;
+  final String gymName;
 
   const OverviewTab({
     super.key,
@@ -19,6 +22,7 @@ class OverviewTab extends StatefulWidget {
     required this.onDietsTap,
     required this.onSendAlertShortcutTap,
     this.onNavigateTab,
+    this.gymName = 'Gym',
   });
 
   @override
@@ -26,7 +30,15 @@ class OverviewTab extends StatefulWidget {
 }
 
 class _OverviewTabState extends State<OverviewTab> {
+  final TextEditingController _latController = TextEditingController();
+  final TextEditingController _lngController = TextEditingController();
+  final TextEditingController _radiusController =
+      TextEditingController(text: '50');
+
   bool _loading = true;
+  bool _capturingGeo = false;
+  bool _savingGeo = false;
+  String? _resolvedGymName;
   StatsDetails? _stats;
   List<MapEntry<String, int>> _mixEntries = [];
   int _mixTotal = 0;
@@ -34,7 +46,116 @@ class _OverviewTabState extends State<OverviewTab> {
   @override
   void initState() {
     super.initState();
+    _resolvedGymName = widget.gymName;
     _loadOverviewStats();
+  }
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lngController.dispose();
+    _radiusController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _captureGymLocation() async {
+    if (_capturingGeo) return;
+    setState(() => _capturingGeo = true);
+    try {
+      final point = await LocationService.instance.getCurrentLocation();
+      if (!mounted) return;
+      _latController.text = point.latitude.toString();
+      _lngController.text = point.longitude.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('GPS Location captured successfully!')),
+      );
+    } on LocationServiceException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          action: e.permanentlyDenied
+              ? SnackBarAction(
+                  label: 'Settings',
+                  onPressed: () => LocationService.instance.openAppSettings(),
+                )
+              : null,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _capturingGeo = false);
+      }
+    }
+  }
+
+  Future<void> _saveGymLocation() async {
+    if (_savingGeo) return;
+    final lat = _latController.text.trim();
+    final lng = _lngController.text.trim();
+    final radius = _radiusController.text.trim();
+
+    if (lat.isEmpty || lng.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter or capture Latitude and Longitude'),
+        ),
+      );
+      return;
+    }
+
+    if (double.tryParse(lat) == null || double.tryParse(lng) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter valid numeric GPS coordinates'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _savingGeo = true);
+    try {
+      final effectiveRadius = radius.isNotEmpty ? radius : '50';
+      final response = await ApiService.instance.updateGym({
+        'name': (_resolvedGymName != null && _resolvedGymName!.isNotEmpty)
+            ? _resolvedGymName!
+            : widget.gymName,
+        'latitude': lat,
+        'longitude': lng,
+        'allowed_radius': effectiveRadius,
+      });
+      if (!mounted) return;
+      if (response.success) {
+        await showStatusAlertDialog(
+          context,
+          title: 'Geo-Fence Saved',
+          message:
+              'Gym location settings updated successfully! Allowed check-in radius: ${effectiveRadius}m',
+          isSuccess: true,
+        );
+      } else {
+        await showStatusAlertDialog(
+          context,
+          title: 'Update Failed',
+          message:
+              response.message ?? 'Failed to update location settings.',
+          isSuccess: false,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Error saving settings: ${ApiService.extractError(e)}',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _savingGeo = false);
+      }
+    }
   }
 
   Future<void> _loadOverviewStats() async {
@@ -42,6 +163,13 @@ class _OverviewTabState extends State<OverviewTab> {
     try {
       final statsRes = await ApiService.instance.getDashboardStats();
       final members = await ApiService.instance.getAllMembers();
+      GymDetails? gymDetails;
+      try {
+        final profile = await ApiService.instance.getUserProfile();
+        gymDetails = profile.gym;
+      } catch (_) {
+        // Ignore if user profile endpoint is unavailable or offline.
+      }
 
       final plans = members
           .map((m) => m.membershipName)
@@ -57,6 +185,24 @@ class _OverviewTabState extends State<OverviewTab> {
         ..sort((a, b) => b.value.compareTo(a.value));
 
       if (!mounted) return;
+      if (gymDetails != null) {
+        if (gymDetails.name.isNotEmpty) {
+          _resolvedGymName = gymDetails.name;
+        }
+        if (gymDetails.latitude != null &&
+            gymDetails.latitude!.isNotEmpty &&
+            _latController.text.isEmpty) {
+          _latController.text = gymDetails.latitude!;
+        }
+        if (gymDetails.longitude != null &&
+            gymDetails.longitude!.isNotEmpty &&
+            _lngController.text.isEmpty) {
+          _lngController.text = gymDetails.longitude!;
+        }
+        if (gymDetails.allowedRadius != null) {
+          _radiusController.text = gymDetails.allowedRadius.toString();
+        }
+      }
       setState(() {
         _stats = statsRes.stats;
         _mixEntries = sorted;
@@ -301,6 +447,204 @@ class _OverviewTabState extends State<OverviewTab> {
                     ),
                     const SizedBox(height: 14),
                     ..._buildMixRows(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Gym Geo-Fence Location Settings Card
+            Material(
+              color: AppColors.welcomeSurfaceLowest,
+              elevation: 2,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Gym Geo-Fence Location Settings',
+                      style: TextStyle(
+                        color: AppColors.welcomeTextMain,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      "Set your gym's GPS coordinates and allowed check-in radius.",
+                      style: TextStyle(
+                        color: AppColors.welcomeTextMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Latitude',
+                                style: TextStyle(
+                                  color: AppColors.welcomeTextMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              TextField(
+                                controller: _latController,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                  signed: true,
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: '28.6139',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                style: const TextStyle(
+                                  color: AppColors.welcomeTextMain,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Longitude',
+                                style: TextStyle(
+                                  color: AppColors.welcomeTextMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              TextField(
+                                controller: _lngController,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                  signed: true,
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: '77.2090',
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                style: const TextStyle(
+                                  color: AppColors.welcomeTextMain,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Allowed Check-In Radius (Meters)',
+                      style: TextStyle(
+                        color: AppColors.welcomeTextMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: _radiusController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        hintText: '50',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
+                      ),
+                      style: const TextStyle(
+                        color: AppColors.welcomeTextMain,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: OutlinedButton.icon(
+                              onPressed:
+                                  _capturingGeo ? null : _captureGymLocation,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.welcomePrimary,
+                                side: const BorderSide(
+                                  color: AppColors.welcomePrimary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              icon: _capturingGeo
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.my_location, size: 16),
+                              label: const Text(
+                                'Capture Location',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: ElevatedButton(
+                              onPressed: _savingGeo ? null : _saveGymLocation,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.welcomePrimary,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: _savingGeo
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Save Settings',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

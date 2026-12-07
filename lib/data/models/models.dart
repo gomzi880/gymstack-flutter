@@ -3,12 +3,18 @@ class GymDetails {
   final String name;
   final String? address;
   final String? phone;
+  final String? latitude;
+  final String? longitude;
+  final int? allowedRadius;
 
   GymDetails({
     this.id = 0,
     this.name = '',
     this.address,
     this.phone,
+    this.latitude,
+    this.longitude,
+    this.allowedRadius,
   });
 
   factory GymDetails.fromJson(Map<String, dynamic> json) {
@@ -17,6 +23,9 @@ class GymDetails {
       name: json['name']?.toString() ?? '',
       address: json['address']?.toString(),
       phone: json['phone']?.toString(),
+      latitude: json['latitude']?.toString(),
+      longitude: json['longitude']?.toString(),
+      allowedRadius: _toIntOrNull(json['allowed_radius']),
     );
   }
 }
@@ -532,13 +541,40 @@ class MemberProfileResponse {
 }
 
 class SimpleResponse {
+  final bool success;
   final String? message;
+  final int? distanceMeters;
+  final int? allowedRadius;
 
-  SimpleResponse({this.message});
+  SimpleResponse({
+    this.success = true,
+    this.message,
+    this.distanceMeters,
+    this.allowedRadius,
+  });
 
-  factory SimpleResponse.fromJson(Map<String, dynamic> json) {
-    return SimpleResponse(message: json['message']?.toString());
+  factory SimpleResponse.fromJson(
+    Map<String, dynamic> json, {
+    bool defaultSuccess = true,
+  }) {
+    final rawSuccess = json['success'];
+    final resolvedSuccess = rawSuccess is bool
+        ? rawSuccess
+        : (rawSuccess == null ? defaultSuccess : rawSuccess.toString() == 'true');
+    return SimpleResponse(
+      success: resolvedSuccess,
+      message: json['message']?.toString(),
+      distanceMeters: _toIntOrNull(json['distance_meters']),
+      allowedRadius: _toIntOrNull(json['allowed_radius']),
+    );
   }
+}
+
+int? _toIntOrNull(dynamic value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString());
 }
 
 double _toDouble(dynamic value) {

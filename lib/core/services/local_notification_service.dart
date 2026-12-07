@@ -44,14 +44,21 @@ class LocalNotificationService {
     required String title,
     required String message,
   }) async {
+    await showAlertNotification(title: title, message: message);
+  }
+
+  Future<void> showAlertNotification({
+    required String title,
+    required String message,
+  }) async {
     if (kIsWeb) return;
     await init();
     await requestPermissions();
 
     const androidDetails = AndroidNotificationDetails(
       'gymstack_dues_channel',
-      'GymStack Pending Dues Alerts',
-      channelDescription: 'Push alerts and payment reminders for outstanding dues',
+      'GymStack Notifications',
+      channelDescription: 'Attendance confirmations and payment alerts',
       importance: Importance.high,
       priority: Priority.high,
       styleInformation: BigTextStyleInformation(''),

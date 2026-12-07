@@ -163,6 +163,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       switch (_ownerTab) {
         case _OwnerTab.overview:
           return OverviewTab(
+            gymName: widget.session.gymName,
             onAddMemberTap: () =>
                 setState(() => _ownerTab = _OwnerTab.addMember),
             onWorkoutsTap: () =>

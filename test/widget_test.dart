@@ -4,9 +4,11 @@ import 'package:gymstack_flutter/app/theme/app_theme.dart';
 import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
+import 'package:gymstack_flutter/core/services/location_service.dart';
 import 'package:gymstack_flutter/data/models/models.dart';
 import 'package:gymstack_flutter/features/auth/login_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
+import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 
 void main() {
   group('AppDateUtils', () {
@@ -124,6 +126,59 @@ void main() {
 
       expect(find.text('Field cannot be empty'), findsOneWidget);
       expect(find.text('Password cannot be empty'), findsOneWidget);
+    });
+
+    test('SimpleResponse and GymDetails parse geo-fence fields correctly', () {
+      final gym = GymDetails.fromJson({
+        'id': 12,
+        'name': 'Iron Yard',
+        'latitude': '23.14443440',
+        'longitude': '77.40023780',
+        'allowed_radius': 50,
+      });
+      expect(gym.latitude, '23.14443440');
+      expect(gym.longitude, '77.40023780');
+      expect(gym.allowedRadius, 50);
+
+      final denied = SimpleResponse.fromJson(
+        {
+          'success': false,
+          'message': 'You are 180m away from the gym.',
+          'distance_meters': 180,
+          'allowed_radius': 50,
+        },
+        defaultSuccess: false,
+      );
+      expect(denied.success, isFalse);
+      expect(denied.distanceMeters, 180);
+      expect(denied.allowedRadius, 50);
+    });
+
+    test('LocationService uses override point when provided', () async {
+      LocationService.instance.debugLocationOverride = () async =>
+          const GeoPoint(latitude: 23.1444, longitude: 77.4002);
+      addTearDown(() => LocationService.instance.debugLocationOverride = null);
+
+      final point = await LocationService.instance.getCurrentLocation();
+      expect(point.latitude, closeTo(23.1444, 0.0001));
+      expect(point.longitude, closeTo(77.4002, 0.0001));
+    });
+
+    testWidgets('MemberCheckinTab renders GPS Geo-Fencing Attendance card',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: MemberCheckinTab(memberId: 0, userName: 'Alex'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('GPS Geo-Fencing Attendance'), findsOneWidget);
+      expect(find.text('Mark Attendance via GPS'), findsOneWidget);
+      expect(find.text('My Check-in Pass'), findsOneWidget);
     });
   });
 }

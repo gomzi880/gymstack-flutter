@@ -28,6 +28,27 @@ class ApiService {
     return (res.data as Map).cast<String, dynamic>();
   }
 
+  Future<LoginResponse> getUserProfile() async {
+    final res = await _dio.get('user');
+    return LoginResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> updateGym(Map<String, dynamic> payload) async {
+    final res = await _dio.put(
+      'user/gym',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
   // --- Locations ---
 
   Future<List<StateResponse>> getStates() async {
@@ -190,8 +211,19 @@ class ApiService {
   }
 
   Future<SimpleResponse> checkIn(Map<String, String> payload) async {
-    final res = await _dio.post('member/check-in', data: payload);
-    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+    final res = await _dio.post(
+      'member/check-in',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
   Future<List<NotificationItem>> getNotifications(String memberId) async {

@@ -53,6 +53,8 @@
 	<string>GymStack requires photo library access to upload member profile photos.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>GymStack requires photo library permission to save images.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GymStack uses your GPS location to verify gym premises for geo-fenced attendance check-in and configure gym location coordinates.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>mailto</string>

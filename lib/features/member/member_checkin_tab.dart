@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
+import '../../core/services/local_notification_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/utils/date_utils.dart';
+import '../shared/widgets/status_alert_dialog.dart';
 
 /// Exact Flutter replica of `tab_member_checkin.xml` and `MainActivity.showMemberCheckinTab()`.
 class MemberCheckinTab extends StatefulWidget {
@@ -25,11 +28,101 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
   Color _daysBadgeBg = AppColors.accentBlue;
   Color _daysBadgeText = AppColors.primaryBlueDark;
   String _endDateText = 'Connecting...';
+  String _geoStatusText =
+      "Verify your GPS location to mark today's check-in attendance.";
+  bool _markingAttendance = false;
+  bool _permissionPermanentlyDenied = false;
 
   @override
   void initState() {
     super.initState();
     _loadCheckinDetails();
+  }
+
+  Future<void> _markGeoAttendance() async {
+    if (_markingAttendance) return;
+    setState(() {
+      _markingAttendance = true;
+      _permissionPermanentlyDenied = false;
+      _geoStatusText = 'Acquiring GPS location...';
+    });
+
+    try {
+      final point = await LocationService.instance.getCurrentLocation();
+      if (!mounted) return;
+      setState(() {
+        _geoStatusText =
+            'Submitting GPS location (Lat: ${point.latitude.toStringAsFixed(4)}, Lng: ${point.longitude.toStringAsFixed(4)})...';
+      });
+
+      final targetMemberId = widget.memberId > 0 ? widget.memberId : 1;
+      final res = await ApiService.instance.checkIn({
+        'member_id': targetMemberId.toString(),
+        'user_lat': point.latitude.toString(),
+        'user_lng': point.longitude.toString(),
+      });
+      if (!mounted) return;
+
+      final distStr = res.distanceMeters != null
+          ? ' (Distance: ${res.distanceMeters}m)'
+          : '';
+      if (res.success) {
+        setState(() {
+          _geoStatusText = 'Checked-in successfully!$distStr';
+        });
+        await showStatusAlertDialog(
+          context,
+          title: 'Attendance Recorded',
+          message:
+              'Geo-fenced check-in successful! Your attendance has been logged.$distStr',
+          isSuccess: true,
+        );
+        try {
+          await LocalNotificationService.instance.showAlertNotification(
+            title: 'Attendance Marked',
+            message:
+                'Your check-in attendance was verified via GPS location!',
+          );
+        } catch (_) {
+          // Non-fatal if notifications are unavailable on test/emulator environments.
+        }
+      } else {
+        final displayMsg = (res.message != null && res.message!.isNotEmpty)
+            ? res.message!
+            : 'Geo-fenced check-in failed. Please ensure you are within gym premises.';
+        setState(() {
+          _geoStatusText = displayMsg;
+        });
+        await showStatusAlertDialog(
+          context,
+          title: 'Geo-Fence Denied',
+          message: displayMsg,
+          isSuccess: false,
+        );
+      }
+    } on LocationServiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _geoStatusText = e.message;
+        _permissionPermanentlyDenied = e.permanentlyDenied;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final err = ApiService.extractError(e, fallback: 'Check-in error.');
+      setState(() {
+        _geoStatusText = 'Connection error: $err';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Check-in error: $err')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _markingAttendance = false);
+      }
+    }
   }
 
   Future<void> _loadCheckinDetails() async {
@@ -154,6 +247,90 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderLight),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0D000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'GPS Geo-Fencing Attendance',
+                    style: TextStyle(
+                      color: AppColors.textMain,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _geoStatusText,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed:
+                          _markingAttendance ? null : _markGeoAttendance,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: _markingAttendance
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.location_on_outlined, size: 20),
+                      label: Text(
+                        _markingAttendance
+                            ? 'Verifying Location...'
+                            : 'Mark Attendance via GPS',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_permissionPermanentlyDenied) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () =>
+                            LocationService.instance.openAppSettings(),
+                        child: const Text('Open App Settings'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
             Container(
               width: double.infinity,
