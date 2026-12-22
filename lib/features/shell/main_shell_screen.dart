@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/network/api_service.dart';
 import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
+import '../shared/widgets/change_password_dialog.dart';
 import '../member/member_checkin_tab.dart';
 import '../member/member_dashboard_tab.dart';
 import '../member/member_diet_tab.dart';
@@ -53,6 +55,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
   _MemberTab _memberTab = _MemberTab.dashboard;
 
   Future<void> _logout() async {
+    if (!widget.session.isMember) {
+      try {
+        await ApiService.instance.logout();
+      } catch (_) {
+        // Proceed with local session clear even if offline or token already expired.
+      }
+    }
     await SessionService.instance.clearSession();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -146,6 +155,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           return MemberDashboardTab(
             memberId: widget.session.memberId,
             initialMemberName: widget.session.userName,
+            session: widget.session,
           );
         case _MemberTab.checkin:
           return MemberCheckinTab(
@@ -164,6 +174,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         case _OwnerTab.overview:
           return OverviewTab(
             gymName: widget.session.gymName,
+            session: widget.session,
             onAddMemberTap: () =>
                 setState(() => _ownerTab = _OwnerTab.addMember),
             onWorkoutsTap: () =>
@@ -345,6 +356,18 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             ),
                           ),
                           _DrawerItem(
+                            icon: Icons.lock_outline,
+                            label: 'Change Password',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              showChangePasswordDialog(
+                                context,
+                                session: widget.session,
+                              );
+                            },
+                          ),
+                          _DrawerItem(
                             icon: Icons.arrow_back,
                             label: 'Logout',
                             selected: false,
@@ -446,6 +469,18 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                          ),
+                          _DrawerItem(
+                            icon: Icons.lock_outline,
+                            label: 'Change Password',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              showChangePasswordDialog(
+                                context,
+                                session: widget.session,
+                              );
+                            },
                           ),
                           _DrawerItem(
                             icon: Icons.arrow_back,

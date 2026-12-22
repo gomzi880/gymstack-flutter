@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymstack_flutter/app/theme/app_theme.dart';
 import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
+import 'package:gymstack_flutter/core/utils/password_strength.dart';
 import 'package:gymstack_flutter/core/services/location_service.dart';
+import 'package:gymstack_flutter/core/services/session_service.dart';
 import 'package:gymstack_flutter/data/models/models.dart';
 import 'package:gymstack_flutter/features/auth/login_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
+import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 
 void main() {
   group('AppDateUtils', () {
@@ -179,6 +183,94 @@ void main() {
       expect(find.text('GPS Geo-Fencing Attendance'), findsOneWidget);
       expect(find.text('Mark Attendance via GPS'), findsOneWidget);
       expect(find.text('My Check-in Pass'), findsOneWidget);
+    });
+
+    test('evaluatePasswordStrength scores Weak, Fair, Good, and Strong tiers',
+        () {
+      expect(evaluatePasswordStrength('').score, 0);
+      expect(evaluatePasswordStrength('123').label, 'Weak');
+      expect(evaluatePasswordStrength('abcdef').label, 'Fair');
+      expect(evaluatePasswordStrength('Abc12345').label, 'Good');
+      expect(evaluatePasswordStrength('GymStack@2026').label, 'Strong');
+    });
+
+    test('SessionService stores member and owner sessions and clears on logout',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+
+      await SessionService.instance.saveSession(
+        const UserSession(
+          userName: 'Alex Member',
+          userRole: 'member',
+          gymName: 'GymStack',
+          memberId: 42,
+          loginIdentifier: '9876543210',
+        ),
+      );
+      final restoredMember = await SessionService.instance.loadSession();
+      expect(restoredMember, isNotNull);
+      expect(restoredMember!.isMember, isTrue);
+      expect(restoredMember.memberId, 42);
+      expect(restoredMember.loginIdentifier, '9876543210');
+
+      await SessionService.instance.clearSession();
+      expect(await SessionService.instance.loadSession(), isNull);
+
+      await SessionService.instance.saveSession(
+        const UserSession(
+          authToken: 'tok_abc123',
+          userName: 'Owner',
+          userRole: 'owner',
+          gymName: 'Iron Gym',
+          memberId: 0,
+          loginIdentifier: 'owner@gym.com',
+        ),
+      );
+      final restoredOwner = await SessionService.instance.loadSession();
+      expect(restoredOwner, isNotNull);
+      expect(restoredOwner!.isMember, isFalse);
+      expect(restoredOwner.authToken, 'tok_abc123');
+    });
+
+    testWidgets(
+        'MemberDashboardTab opens Change Password dialog with live strength meter',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: MemberDashboardTab(
+              memberId: 0,
+              initialMemberName: 'Alex',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.scrollUntilVisible(find.text('Change Password'), 300);
+      await tester.tap(find.text('Change Password'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Previous Password / DOB (YYYYMMDD)'),
+        findsOneWidget,
+      );
+      expect(find.text('Enter a password'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New Password'),
+        'Gym@2026!',
+      );
+      await tester.pump();
+      expect(find.text('Strong'), findsOneWidget);
+
+      await tester.tap(find.text('Update Password'));
+      await tester.pump();
+      expect(find.text('Please enter your previous password.'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
     });
   });
 }

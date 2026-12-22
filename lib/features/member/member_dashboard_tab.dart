@@ -4,10 +4,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
+import '../../core/services/session_service.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/html_utils.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
+import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/plan_details_dialog.dart';
 import '../shared/widgets/status_alert_dialog.dart';
 
@@ -16,11 +18,13 @@ import '../shared/widgets/status_alert_dialog.dart';
 class MemberDashboardTab extends StatefulWidget {
   final int memberId;
   final String initialMemberName;
+  final UserSession? session;
 
   const MemberDashboardTab({
     super.key,
     required this.memberId,
     required this.initialMemberName,
+    this.session,
   });
 
   @override
@@ -953,6 +957,84 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            // Account Security & Change Password Card
+            _DashboardCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentBlue,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.lock_outline,
+                      color: AppColors.primaryBlue,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Account Security',
+                          style: TextStyle(
+                            color: AppColors.textMain,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Update your login password',
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      final activeSession = widget.session ??
+                          UserSession(
+                            userName: widget.initialMemberName,
+                            userRole: 'member',
+                            gymName: 'GymStack',
+                            memberId: widget.memberId,
+                          );
+                      showChangePasswordDialog(context, session: activeSession);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Change Password',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),

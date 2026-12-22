@@ -137,6 +137,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           userRole: 'owner',
           gymName: gymName,
           memberId: 0,
+          loginIdentifier: email,
         );
         await SessionService.instance.saveSession(session);
         if (!mounted) return;

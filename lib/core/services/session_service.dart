@@ -6,6 +6,7 @@ class UserSession {
   final String userRole;
   final String gymName;
   final int memberId;
+  final String? loginIdentifier;
 
   const UserSession({
     this.authToken,
@@ -13,10 +14,12 @@ class UserSession {
     required this.userRole,
     required this.gymName,
     required this.memberId,
+    this.loginIdentifier,
   });
 
   bool get isMember => userRole == 'member';
-  bool get isLoggedIn => isMember ? memberId > 0 : (authToken != null && authToken!.isNotEmpty);
+  bool get isLoggedIn =>
+      isMember ? memberId > 0 : (authToken != null && authToken!.isNotEmpty);
 }
 
 class SessionService {
@@ -28,6 +31,7 @@ class SessionService {
   static const _kUserRole = 'gymstack_user_role';
   static const _kGymName = 'gymstack_gym_name';
   static const _kMemberId = 'gymstack_member_id';
+  static const _kLoginIdentifier = 'gymstack_login_identifier';
 
   String? _authToken;
   String? get authToken => _authToken;
@@ -44,6 +48,12 @@ class SessionService {
     await prefs.setString(_kUserRole, session.userRole);
     await prefs.setString(_kGymName, session.gymName);
     await prefs.setInt(_kMemberId, session.memberId);
+    if (session.loginIdentifier != null &&
+        session.loginIdentifier!.isNotEmpty) {
+      await prefs.setString(_kLoginIdentifier, session.loginIdentifier!);
+    } else {
+      await prefs.remove(_kLoginIdentifier);
+    }
   }
 
   Future<UserSession?> loadSession() async {
@@ -61,6 +71,7 @@ class SessionService {
       userRole: role,
       gymName: prefs.getString(_kGymName) ?? 'Gym Name',
       memberId: memberId,
+      loginIdentifier: prefs.getString(_kLoginIdentifier),
     );
 
     if (!session.isLoggedIn) return null;
@@ -75,5 +86,6 @@ class SessionService {
     await prefs.remove(_kUserRole);
     await prefs.remove(_kGymName);
     await prefs.remove(_kMemberId);
+    await prefs.remove(_kLoginIdentifier);
   }
 }

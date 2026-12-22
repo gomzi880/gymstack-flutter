@@ -62,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
             userRole: 'member',
             gymName: 'GymStack',
             memberId: res.member!.id,
+            loginIdentifier: identifier,
           );
           await SessionService.instance.saveSession(session);
           if (!mounted) return;
@@ -93,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
             userRole: res.role ?? widget.role,
             gymName: res.gym?.name ?? 'Gym Name',
             memberId: 0,
+            loginIdentifier: identifier,
           );
           await SessionService.instance.saveSession(session);
           if (!mounted) return;
@@ -198,6 +200,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: _obscurePassword,
                       decoration: InputDecoration(
                         labelText: isMember ? 'Password / DOB (YYYYMMDD)' : 'Password',
+                        helperText: isMember
+                            ? 'Enter your DOB (YYYYMMDD) or your updated password'
+                            : null,
                         errorText: _passwordError,
                         suffixIcon: IconButton(
                           icon: Icon(

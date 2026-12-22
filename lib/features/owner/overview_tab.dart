@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/location_service.dart';
+import '../../core/services/session_service.dart';
 import '../../data/models/models.dart';
+import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/status_alert_dialog.dart';
 import 'pending_dues_screen.dart';
 
@@ -14,6 +16,7 @@ class OverviewTab extends StatefulWidget {
   final VoidCallback onSendAlertShortcutTap;
   final void Function(String tabKey)? onNavigateTab;
   final String gymName;
+  final UserSession? session;
 
   const OverviewTab({
     super.key,
@@ -23,6 +26,7 @@ class OverviewTab extends StatefulWidget {
     required this.onSendAlertShortcutTap,
     this.onNavigateTab,
     this.gymName = 'Gym',
+    this.session,
   });
 
   @override
@@ -649,6 +653,83 @@ class _OverviewTabState extends State<OverviewTab> {
                 ),
               ),
             ),
+            if (widget.session != null) ...[
+              const SizedBox(height: 16),
+              Material(
+                color: AppColors.welcomeSurfaceLowest,
+                elevation: 2,
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentBlue,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline,
+                          color: AppColors.welcomePrimary,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Account Security',
+                              style: TextStyle(
+                                color: AppColors.welcomeTextMain,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Change your Gym Owner login password',
+                              style: TextStyle(
+                                color: AppColors.welcomeTextMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => showChangePasswordDialog(
+                          context,
+                          session: widget.session!,
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.welcomePrimary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 42),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text(
+                          'Change Password',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (_loading) ...[
               const SizedBox(height: 24),
               const Center(

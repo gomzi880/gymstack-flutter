@@ -23,6 +23,60 @@ class ApiService {
     return LoginResponse.fromJson(res.data as Map<String, dynamic>);
   }
 
+  Future<void> logout() async {
+    await _dio.post('logout');
+  }
+
+  Future<SimpleResponse> changeOwnerPassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final res = await _dio.post(
+      'change-password',
+      data: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+        'new_password_confirmation': confirmPassword,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<SimpleResponse> changeMemberPassword({
+    required int memberId,
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final res = await _dio.post(
+      'member-portal/change-password',
+      data: {
+        'member_id': memberId,
+        'current_password': currentPassword,
+        'new_password': newPassword,
+        'new_password_confirmation': confirmPassword,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
   Future<Map<String, dynamic>> checkEmail(String email) async {
     final res = await _dio.post('check-email', data: {'email': email});
     return (res.data as Map).cast<String, dynamic>();
