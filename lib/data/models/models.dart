@@ -317,8 +317,11 @@ class MembershipPlan {
 class Product {
   final int id;
   final String name;
+  final String? category;
   final double price;
   final int stock;
+  final String? status;
+  final String? description;
   final String? barcode;
   final String? imagePath;
   final dynamic isVisibleToMembers;
@@ -326,8 +329,11 @@ class Product {
   Product({
     this.id = 0,
     this.name = '',
+    this.category,
     this.price = 0.0,
     this.stock = 0,
+    this.status,
+    this.description,
     this.barcode,
     this.imagePath,
     this.isVisibleToMembers,
@@ -345,13 +351,42 @@ class Product {
     return Product(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: json['name']?.toString() ?? '',
+      category: json['category']?.toString(),
       price: _toDouble(json['price']),
       stock: (json['stock'] as num?)?.toInt() ?? 0,
+      status: json['status']?.toString(),
+      description: json['description']?.toString(),
       barcode: json['barcode']?.toString(),
       imagePath: json['image_path']?.toString(),
       isVisibleToMembers: json['is_visible_to_members'],
     );
   }
+}
+
+class CartItem {
+  final Product product;
+  final int quantity;
+
+  const CartItem({
+    required this.product,
+    this.quantity = 1,
+  });
+
+  double get lineTotal => product.price * quantity;
+
+  CartItem copyWith({int? quantity}) {
+    return CartItem(
+      product: product,
+      quantity: quantity ?? this.quantity,
+    );
+  }
+
+  Map<String, dynamic> toRequestMap() => {
+        'id': product.id,
+        'name': product.name,
+        'qty': quantity,
+        'price': product.price,
+      };
 }
 
 class WorkoutPlan {
@@ -445,12 +480,15 @@ class NotificationItem {
         ? readVal
         : (readVal is num ? readVal.toInt() == 1 : readVal == '1');
     return NotificationItem(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: (json['db_id'] as num?)?.toInt() ??
+          (json['id'] as num?)?.toInt() ??
+          0,
       title: json['title']?.toString() ?? '',
       message: json['message']?.toString() ?? '',
       type: json['type']?.toString() ?? 'product_request',
       isRead: readBool,
-      createdAt: json['created_at']?.toString(),
+      createdAt:
+          json['created_at']?.toString() ?? json['time']?.toString(),
     );
   }
 }

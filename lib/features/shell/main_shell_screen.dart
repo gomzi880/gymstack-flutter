@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
+import '../../core/services/member_cart_service.dart';
 import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
 import '../shared/widgets/change_password_dialog.dart';
@@ -62,6 +63,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         // Proceed with local session clear even if offline or token already expired.
       }
     }
+    MemberCartService.instance.clear();
     await SessionService.instance.clearSession();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

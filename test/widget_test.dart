@@ -7,12 +7,14 @@ import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
 import 'package:gymstack_flutter/core/utils/password_strength.dart';
 import 'package:gymstack_flutter/core/services/location_service.dart';
+import 'package:gymstack_flutter/core/services/member_cart_service.dart';
 import 'package:gymstack_flutter/core/services/session_service.dart';
 import 'package:gymstack_flutter/data/models/models.dart';
 import 'package:gymstack_flutter/features/auth/login_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
+import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
 
 void main() {
   group('AppDateUtils', () {
@@ -271,6 +273,84 @@ void main() {
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+    });
+
+    test('MemberCartService tracks quantities, totals, and payload', () {
+      MemberCartService.instance.clear();
+      addTearDown(MemberCartService.instance.clear);
+
+      final p1 = Product(id: 101, name: 'Whey Protein', price: 2499, stock: 5);
+      final p2 = Product(id: 102, name: 'Creatine', price: 899, stock: 3);
+
+      MemberCartService.instance.addProduct(p1, quantity: 2);
+      MemberCartService.instance.addProduct(p2);
+
+      expect(MemberCartService.instance.totalCount, 3);
+      expect(MemberCartService.instance.totalAmount, 5897.0);
+      expect(MemberCartService.instance.toRequestCartPayload().length, 2);
+
+      MemberCartService.instance.updateQuantity(101, 1);
+      expect(MemberCartService.instance.totalCount, 2);
+      expect(MemberCartService.instance.totalAmount, 3398.0);
+    });
+
+    testWidgets(
+        'Amazon 2-col product grid opens Product Detail and Checkout Summary',
+        (tester) async {
+      MemberCartService.instance.clear();
+      addTearDown(MemberCartService.instance.clear);
+
+      final products = [
+        Product(id: 1, name: 'Whey Isolate', price: 899, stock: 8),
+        Product(id: 2, name: 'Gym Bottle', price: 299, stock: 12),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: AmazonProductGrid(
+                    products: products,
+                    memberId: 5,
+                    padding: const EdgeInsets.all(12),
+                  ),
+                ),
+                const CartSummaryBar(memberId: 5),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Whey Isolate'), findsOneWidget);
+      expect(find.text('Gym Bottle'), findsOneWidget);
+      expect(find.text('ADD TO CART'), findsNWidgets(2));
+      expect(find.text('SEND REQUEST'), findsNWidgets(2));
+
+      // Add item -> Checkout button & total appear cleanly without squishing
+      await tester.tap(find.text('ADD TO CART').first);
+      await tester.pump();
+      expect(find.text('CHECKOUT'), findsOneWidget);
+      expect(find.text('TOTAL VALUE (1 ITEM)'), findsOneWidget);
+
+      // Navigate to Checkout Summary screen
+      await tester.tap(find.text('CHECKOUT'));
+      await tester.pumpAndSettle();
+      expect(find.text('Checkout Summary'), findsOneWidget);
+      expect(find.text('Total Payable Value'), findsOneWidget);
+      expect(find.textContaining('Confirm & Send Request'), findsOneWidget);
+
+      // Pop back and open Product Detail screen
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gym Bottle'));
+      await tester.pumpAndSettle();
+      expect(find.text('About this product'), findsOneWidget);
+      expect(find.text('Send Request'), findsOneWidget);
     });
   });
 }

@@ -46,6 +46,7 @@ class _OverviewTabState extends State<OverviewTab> {
   StatsDetails? _stats;
   List<MapEntry<String, int>> _mixEntries = [];
   int _mixTotal = 0;
+  List<NotificationItem> _ownerNotifications = [];
 
   @override
   void initState() {
@@ -175,6 +176,13 @@ class _OverviewTabState extends State<OverviewTab> {
         // Ignore if user profile endpoint is unavailable or offline.
       }
 
+      List<NotificationItem> ownerAlerts = [];
+      try {
+        ownerAlerts = await ApiService.instance.getOwnerNotifications();
+      } catch (_) {
+        // Ignore if notifications endpoint fails cleanly.
+      }
+
       final plans = members
           .map((m) => m.membershipName)
           .whereType<String>()
@@ -211,6 +219,7 @@ class _OverviewTabState extends State<OverviewTab> {
         _stats = statsRes.stats;
         _mixEntries = sorted;
         _mixTotal = plans.length;
+        _ownerNotifications = ownerAlerts;
         _loading = false;
       });
     } catch (e) {
@@ -722,6 +731,113 @@ class _OverviewTabState extends State<OverviewTab> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (_ownerNotifications.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Material(
+                color: AppColors.welcomeSurfaceLowest,
+                elevation: 2,
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.notifications_active_outlined,
+                            color: AppColors.warningYellow,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'MEMBER NOTIFICATIONS & ORDERS',
+                              style: TextStyle(
+                                color: AppColors.welcomeTextMain,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentBlue,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${_ownerNotifications.length}',
+                              style: const TextStyle(
+                                color: AppColors.primaryBlue,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ..._ownerNotifications.take(5).map(
+                        (n) => Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.backgroundLight,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFEAECF0),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      n.title,
+                                      style: const TextStyle(
+                                        color: AppColors.textMain,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  if (n.createdAt != null &&
+                                      n.createdAt!.isNotEmpty)
+                                    Text(
+                                      n.createdAt!,
+                                      style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                n.message,
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

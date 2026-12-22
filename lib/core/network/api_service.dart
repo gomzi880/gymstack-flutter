@@ -300,9 +300,31 @@ class ApiService {
     return list.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
   }
 
-  Future<SimpleResponse> requestProduct(Map<String, String> payload) async {
-    final res = await _dio.post('member-portal/request-product', data: payload);
-    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  Future<List<NotificationItem>> getOwnerNotifications({bool includeRead = false}) async {
+    final res = await _dio.get(
+      includeRead ? 'notifications?all=1' : 'notifications',
+    );
+    final list = res.data as List;
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(NotificationItem.fromJson)
+        .toList();
+  }
+
+  Future<SimpleResponse> requestProduct(Map<String, dynamic> payload) async {
+    final res = await _dio.post(
+      'member-portal/request-product',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
   static String extractError(Object e, {String fallback = 'Request failed.'}) {

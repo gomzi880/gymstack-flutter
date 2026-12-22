@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
+import '../../core/services/member_cart_service.dart';
 import '../../core/services/session_service.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/html_utils.dart';
@@ -11,7 +12,8 @@ import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/plan_details_dialog.dart';
-import '../shared/widgets/status_alert_dialog.dart';
+import 'checkout_summary_screen.dart';
+import 'widgets/product_grid_card.dart';
 
 /// Exact Flutter replica of `tab_member_dashboard.xml`, `item_dashboard_product.xml`,
 /// `item_dashboard_payment.xml`, and `MainActivity.showMemberDashboardTab()`.
@@ -68,9 +70,6 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
 
   MemberProfileResponse? _profile;
   List<Product> _products = [];
-  int _cartCount = 0;
-  int _cartTotal = 0;
-  final Set<int> _recentlyAddedIds = {};
 
   @override
   void initState() {
@@ -113,32 +112,6 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
         setState(() => _products = _fallbackMockProducts);
       }
     }
-  }
-
-  void _addToCart(Product product) {
-    setState(() {
-      _cartTotal += product.price.toInt();
-      _cartCount += 1;
-      _recentlyAddedIds.add(product.id);
-    });
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (!mounted) return;
-      setState(() => _recentlyAddedIds.remove(product.id));
-    });
-  }
-
-  Future<void> _proceedPayment() async {
-    await showStatusAlertDialog(
-      context,
-      title: 'Purchase Submitted',
-      message: 'Your purchase request has been submitted to the gym owner desk!',
-      isSuccess: true,
-    );
-    if (!mounted) return;
-    setState(() {
-      _cartTotal = 0;
-      _cartCount = 0;
-    });
   }
 
   @override
@@ -622,198 +595,92 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
             ),
             const SizedBox(height: 16),
 
-            // Gym Essentials Shop Section
+            // Gym Essentials Shop Section (Amazon-style 2-column Grid)
             _DashboardCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
-                    color: AppColors.sectionHeaderBg,
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'GYM ESSENTIALS',
-                            style: TextStyle(
-                              color: AppColors.primaryBlue,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.shopping_cart_outlined,
-                          size: 16,
-                          color: AppColors.warningYellow,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'CART ($_cartCount)',
-                          style: const TextStyle(
-                            color: AppColors.warningYellow,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: _products.map((product) {
-                        final productImg =
-                            ImageUrlHelper.resolve(product.imagePath);
-                        final isAdded = _recentlyAddedIds.contains(product.id);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: SizedBox(
-                                  width: 56,
-                                  height: 56,
-                                  child: productImg != null
-                                      ? CachedNetworkImage(
-                                          imageUrl: productImg,
-                                          fit: BoxFit.cover,
-                                          placeholder: (_, __) => Image.asset(
-                                            'assets/images/welcome_hero.png',
-                                            fit: BoxFit.cover,
-                                          ),
-                                          errorWidget: (_, __, ___) =>
-                                              Image.asset(
-                                            'assets/images/welcome_hero.png',
-                                            fit: BoxFit.cover,
-                                          ),
-                                        )
-                                      : Image.asset(
-                                          'assets/images/welcome_hero.png',
-                                          fit: BoxFit.cover,
-                                        ),
+                    color: AppColors.sectionHeaderBg,
+                    child: AnimatedBuilder(
+                      animation: MemberCartService.instance,
+                      builder: (context, _) {
+                        final count = MemberCartService.instance.totalCount;
+                        return Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'GYM ESSENTIALS',
+                                style: TextStyle(
+                                  color: AppColors.primaryBlue,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      product.name,
-                                      style: const TextStyle(
-                                        color: AppColors.textMain,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                            ),
+                            InkWell(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => CheckoutSummaryScreen(
+                                      memberId: widget.memberId,
                                     ),
-                                    const SizedBox(height: 2),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: count > 0
+                                      ? AppColors.warningYellow.withOpacity(0.12)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.shopping_cart_outlined,
+                                      size: 16,
+                                      color: AppColors.warningYellow,
+                                    ),
+                                    const SizedBox(width: 4),
                                     Text(
-                                      AppDateUtils.formatINR(
-                                        product.price.toInt(),
-                                        decimals: 0,
-                                      ),
+                                      'CART ($count)',
                                       style: const TextStyle(
                                         color: AppColors.warningYellow,
-                                        fontSize: 12,
+                                        fontSize: 10,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: 102,
-                                height: 32,
-                                child: ElevatedButton(
-                                  onPressed: (product.stock > 0 && !isAdded)
-                                      ? () => _addToCart(product)
-                                      : null,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primaryBlue,
-                                    foregroundColor: Colors.white,
-                                    padding: EdgeInsets.zero,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    product.stock <= 0
-                                        ? 'OUT OF STOCK'
-                                        : (isAdded ? 'ADDED ✓' : 'ADD TO CART'),
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         );
-                      }).toList(),
+                      },
                     ),
                   ),
-                  if (_cartCount > 0)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      color: AppColors.cartSummaryBg,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'TOTAL VALUE',
-                                  style: TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  AppDateUtils.formatINR(_cartTotal, decimals: 0),
-                                  style: const TextStyle(
-                                    color: AppColors.primaryBlue,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(
-                            height: 36,
-                            child: ElevatedButton(
-                              onPressed: _proceedPayment,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.warningYellow,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.only(
-                                    topRight: Radius.circular(16),
-                                    bottomRight: Radius.circular(16),
-                                  ),
-                                ),
-                              ),
-                              child: const Text(
-                                'PROCEED TO PAYMENT',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: AmazonProductGrid(
+                      products: _products,
+                      memberId: widget.memberId,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                     ),
+                  ),
+                  CartSummaryBar(memberId: widget.memberId),
                 ],
               ),
             ),
