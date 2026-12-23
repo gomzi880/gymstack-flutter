@@ -5,6 +5,7 @@ class AppColors {
   AppColors._();
 
   // Core Colors
+  static const Color headerWarmLight = Color(0xFFF5F0E4); // Light tint of Add Member button (#775A19)
   static const Color primaryBlue = Color(0xFF162839); // Slate Primary
   static const Color primaryBlueDark = Color(0xFF0B1C30); // Midnight Blue
   static const Color accentBlue = Color(0xFFE5EEFF); // Light-blue accent

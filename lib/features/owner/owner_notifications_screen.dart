@@ -19,6 +19,7 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
   bool _loading = true;
   bool _includeRead = false;
   String _filterType = 'all';
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -27,10 +28,19 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
   }
 
   Future<void> _loadNotifications() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
     try {
       final list = await ApiService.instance
           .getOwnerNotifications(includeRead: _includeRead);
+      list.sort((a, b) {
+        final aIsReq = a.type == 'product_request' ? 0 : 1;
+        final bIsReq = b.type == 'product_request' ? 0 : 1;
+        if (aIsReq != bIsReq) return aIsReq.compareTo(bIsReq);
+        return b.id.compareTo(a.id);
+      });
       if (!mounted) return;
       setState(() {
         _items = list;
@@ -38,14 +48,14 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to load notifications: ${ApiService.extractError(e)}',
-          ),
-        ),
+      final err = ApiService.extractError(
+        e,
+        fallback: 'Unable to load notifications.',
       );
+      setState(() {
+        _loading = false;
+        _errorMessage = err;
+      });
     }
   }
 
@@ -212,7 +222,38 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
                   )
                 : RefreshIndicator(
                     onRefresh: _loadNotifications,
-                    child: filtered.isEmpty
+                    child: _errorMessage != null
+                        ? ListView(
+                            children: [
+                              const SizedBox(height: 100),
+                              const Icon(
+                                Icons.error_outline,
+                                size: 48,
+                                color: AppColors.errorRed,
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Center(
+                                child: ElevatedButton(
+                                  onPressed: _loadNotifications,
+                                  child: const Text('Retry'),
+                                ),
+                              ),
+                            ],
+                          )
+                        : filtered.isEmpty
                         ? ListView(
                             children: const [
                               SizedBox(height: 120),

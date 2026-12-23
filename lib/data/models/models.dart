@@ -170,7 +170,7 @@ class Member {
 
   factory Member.fromJson(Map<String, dynamic> json) {
     return Member(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _toIntOrNull(json['id']) ?? 0,
       memberId: json['member_id']?.toString(),
       name: json['name']?.toString() ?? '',
       email: json['email']?.toString(),
@@ -486,9 +486,7 @@ class NotificationItem {
         ? readVal
         : (readVal is num ? readVal.toInt() == 1 : readVal == '1');
     return NotificationItem(
-      id: (json['db_id'] as num?)?.toInt() ??
-          (json['id'] as num?)?.toInt() ??
-          0,
+      id: _toIntOrNull(json['db_id']) ?? _toIntOrNull(json['id']) ?? 0,
       rawId: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       message: json['message']?.toString() ?? '',

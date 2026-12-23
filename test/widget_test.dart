@@ -387,5 +387,34 @@ void main() {
       expect(item.createdAt, 'Just now');
       expect(item.member?.mobile, '9876543210');
     });
+    test('NotificationItem parses low_stock and fee_due with string IDs', () {
+      final lowStock = NotificationItem.fromJson({
+        'id': 'stock-12',
+        'db_id': null,
+        'type': 'low_stock',
+        'title': 'Low Stock Warning',
+        'message': 'Product tadf ad is running low on stock (2 left).',
+        'is_read': false,
+        'time': 'Just Now',
+      });
+      expect(lowStock.id, 0);
+      expect(lowStock.rawId, 'stock-12');
+      expect(lowStock.actionId, 'stock-12');
+      expect(lowStock.type, 'low_stock');
+
+      final feeDue = NotificationItem.fromJson({
+        'id': 'fee-7',
+        'db_id': null,
+        'type': 'fee_due',
+        'title': 'Fee Payment Due',
+        'message': 'Fees due in 2 days.',
+        'is_read': 0,
+        'member': {'id': '9', 'name': 'Ramesh', 'mobile': '7400566414'},
+      });
+      expect(feeDue.id, 0);
+      expect(feeDue.rawId, 'fee-7');
+      expect(feeDue.member?.id, 9);
+      expect(feeDue.member?.mobile, '7400566414');
+    });
   });
 }

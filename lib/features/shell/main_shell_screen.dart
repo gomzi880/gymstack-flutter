@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
@@ -56,13 +57,24 @@ class _MainShellScreenState extends State<MainShellScreen> {
   _OwnerTab _ownerTab = _OwnerTab.overview;
   _MemberTab _memberTab = _MemberTab.dashboard;
   int _ownerAlertCount = 0;
+  Timer? _alertPollTimer;
 
   @override
   void initState() {
     super.initState();
     if (!widget.session.isMember) {
       _refreshOwnerAlerts();
+      _alertPollTimer = Timer.periodic(
+        const Duration(seconds: 20),
+        (_) => _refreshOwnerAlerts(),
+      );
     }
+  }
+
+  @override
+  void dispose() {
+    _alertPollTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _refreshOwnerAlerts() async {
@@ -250,7 +262,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceWhite,
+        backgroundColor: AppColors.headerWarmLight,
         elevation: 2,
         leading: IconButton(
           icon: const Icon(Icons.menu, color: AppColors.textMain),
@@ -272,9 +284,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   onPressed: _openOwnerAlerts,
                   icon: Badge(
                     isLabelVisible: _ownerAlertCount > 0,
-                    label: Text('$_ownerAlertCount'),
-                    child: const Icon(
-                      Icons.notifications_outlined,
+                    backgroundColor: AppColors.errorRed,
+                    textColor: Colors.white,
+                    label: Text(
+                      '$_ownerAlertCount',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    child: Icon(
+                      _ownerAlertCount > 0
+                          ? Icons.notifications_active
+                          : Icons.notifications_outlined,
                       color: AppColors.textMain,
                     ),
                   ),

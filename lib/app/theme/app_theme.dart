@@ -19,12 +19,12 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: AppColors.backgroundLight,
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surfaceWhite,
+        backgroundColor: AppColors.headerWarmLight,
         foregroundColor: AppColors.textMain,
         elevation: 2,
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.surfaceWhite,
+          statusBarColor: AppColors.headerWarmLight,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),

@@ -304,11 +304,23 @@ class ApiService {
     final res = await _dio.get(
       includeRead ? 'notifications?all=1' : 'notifications',
     );
-    final list = res.data as List;
-    return list
-        .whereType<Map<String, dynamic>>()
-        .map(NotificationItem.fromJson)
-        .toList();
+    final raw = res.data;
+    final list = raw is List
+        ? raw
+        : (raw is Map && raw['data'] is List ? raw['data'] as List : const []);
+    final items = <NotificationItem>[];
+    for (final entry in list) {
+      if (entry is Map) {
+        try {
+          items.add(
+            NotificationItem.fromJson(Map<String, dynamic>.from(entry)),
+          );
+        } catch (_) {
+          // Skip malformed item instead of dropping all alerts.
+        }
+      }
+    }
+    return items;
   }
 
   Future<SimpleResponse> markOwnerNotificationRead(String id) async {

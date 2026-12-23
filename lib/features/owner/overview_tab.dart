@@ -182,6 +182,12 @@ class _OverviewTabState extends State<OverviewTab> {
       List<NotificationItem> ownerAlerts = [];
       try {
         ownerAlerts = await ApiService.instance.getOwnerNotifications();
+        ownerAlerts.sort((a, b) {
+          final aIsReq = a.type == 'product_request' ? 0 : 1;
+          final bIsReq = b.type == 'product_request' ? 0 : 1;
+          if (aIsReq != bIsReq) return aIsReq.compareTo(bIsReq);
+          return b.id.compareTo(a.id);
+        });
       } catch (_) {
         // Ignore if notifications endpoint fails cleanly.
       }
