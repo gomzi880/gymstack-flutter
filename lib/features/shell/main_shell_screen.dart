@@ -17,6 +17,7 @@ import '../member/member_store_tab.dart';
 import '../member/member_workout_tab.dart';
 import '../owner/add_member_tab.dart';
 import '../owner/diets_tab.dart';
+import '../owner/gym_geo_fence_screen.dart';
 import '../owner/members_tab.dart';
 import '../owner/memberships_tab.dart';
 import '../owner/overview_tab.dart';
@@ -162,6 +163,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
     if (result != null && mounted) {
       setState(() => _session = result);
     }
+  }
+
+  void _openGeoFenceSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GymGeoFenceScreen(gymName: _session.gymName),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -676,6 +685,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               setState(() => _ownerTab = _OwnerTab.diets);
                             },
                           ),
+                          _DrawerItem(
+                            icon: Icons.location_on_outlined,
+                            label: 'Geo-Fence Location',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              _openGeoFenceSettings();
+                            },
+                          ),
                           const Divider(color: Color(0x20FFFFFF), height: 8),
                           const Padding(
                             padding: EdgeInsets.fromLTRB(14, 4, 14, 2),
@@ -846,7 +864,7 @@ class _DrawerItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.5),
           child: Row(
             children: [
               Icon(icon, color: color, size: 19),

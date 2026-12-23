@@ -152,86 +152,130 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) {
+        final screenSize = MediaQuery.of(ctx).size;
+        const fieldPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 14);
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              title: const Text('Edit Member Profile'),
+              key: const Key('edit_member_profile_dialog'),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 14,
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Text(
+                'Edit Member Profile',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               content: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(labelText: 'Name'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: mobileCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(labelText: 'Mobile'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(labelText: 'Email'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: dobCtrl,
-                        readOnly: true,
-                        onTap: () =>
-                            AppDateUtils.pickDateForController(ctx, dobCtrl),
-                        decoration: const InputDecoration(
-                          labelText: 'DOB (DD-MM-YYYY)',
-                          suffixIcon: Icon(Icons.calendar_today, size: 18),
+                width: screenSize.width,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: screenSize.height * 0.72,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 4),
+                        TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Name',
+                            contentPadding: fieldPadding,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: gender,
-                        decoration: const InputDecoration(labelText: 'Gender'),
-                        items: genders
-                            .map((g) =>
-                                DropdownMenuItem(value: g, child: Text(g)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => gender = v);
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: group,
-                        decoration: const InputDecoration(
-                            labelText: 'Schedule Shift Group'),
-                        items: groups
-                            .map((g) =>
-                                DropdownMenuItem(value: g, child: Text(g)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => group = v);
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: addressCtrl,
-                        decoration: const InputDecoration(labelText: 'Address'),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: status,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                        items: statuses
-                            .map((s) =>
-                                DropdownMenuItem(value: s, child: Text(s)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => status = v);
-                        },
-                      ),
-                    ],
+                        const SizedBox(height: 18),
+                        TextField(
+                          controller: mobileCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Mobile',
+                            contentPadding: fieldPadding,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        TextField(
+                          controller: emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            contentPadding: fieldPadding,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        TextField(
+                          controller: dobCtrl,
+                          readOnly: true,
+                          onTap: () =>
+                              AppDateUtils.pickDateForController(ctx, dobCtrl),
+                          decoration: const InputDecoration(
+                            labelText: 'DOB (DD-MM-YYYY)',
+                            contentPadding: fieldPadding,
+                            suffixIcon: Icon(Icons.calendar_today, size: 18),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        DropdownButtonFormField<String>(
+                          value: gender,
+                          decoration: const InputDecoration(
+                            labelText: 'Gender',
+                            contentPadding: fieldPadding,
+                          ),
+                          items: genders
+                              .map((g) =>
+                                  DropdownMenuItem(value: g, child: Text(g)))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setDialogState(() => gender = v);
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        DropdownButtonFormField<String>(
+                          value: group,
+                          decoration: const InputDecoration(
+                            labelText: 'Schedule Shift Group',
+                            contentPadding: fieldPadding,
+                          ),
+                          items: groups
+                              .map((g) =>
+                                  DropdownMenuItem(value: g, child: Text(g)))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setDialogState(() => group = v);
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        TextField(
+                          controller: addressCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Address',
+                            contentPadding: fieldPadding,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        DropdownButtonFormField<String>(
+                          value: status,
+                          decoration: const InputDecoration(
+                            labelText: 'Status',
+                            contentPadding: fieldPadding,
+                          ),
+                          items: statuses
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setDialogState(() => status = v);
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -243,7 +287,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                 ElevatedButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
                   style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(80, 40),
+                    minimumSize: const Size(96, 42),
                   ),
                   child: const Text('Save'),
                 ),

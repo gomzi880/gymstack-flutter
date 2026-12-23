@@ -17,6 +17,7 @@ import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
+import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
@@ -501,6 +502,7 @@ void main() {
         expect(find.text('Gym Subscription'), findsOneWidget);
         expect(find.text('Validity Remaining'), findsOneWidget);
         expect(find.text('Days Left'), findsOneWidget);
+        expect(find.text('Gym Geo-Fence Location Settings'), findsNothing);
         expect(find.text('Account Security'), findsOneWidget);
         expect(find.text('Need Help?'), findsOneWidget);
         expect(
@@ -669,6 +671,31 @@ void main() {
           ),
           findsOneWidget,
         );
+
+        // Open drawer again, confirm Geo-Fence Location link fits and opens GymGeoFenceScreen
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        final geoLink = find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Geo-Fence Location'),
+        );
+        expect(geoLink, findsOneWidget);
+        expect(
+          tester.getBottomRight(needHelpInDrawer).dy,
+          lessThanOrEqualTo(667),
+        );
+
+        await tester.tap(geoLink);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(GymGeoFenceScreen), findsOneWidget);
+        expect(find.text('Gym Geo-Fence Location'), findsOneWidget);
+        expect(find.text('Gym Geo-Fence Location Settings'), findsOneWidget);
+        expect(find.text('Capture Location'), findsOneWidget);
+        expect(find.text('Save Settings'), findsOneWidget);
       },
     );
   });
