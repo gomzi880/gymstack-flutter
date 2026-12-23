@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/member_cart_service.dart';
 import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
+import '../shared/contact_support_screen.dart';
 import '../shared/widgets/change_password_dialog.dart';
 import '../member/member_checkin_tab.dart';
 import '../member/member_dashboard_tab.dart';
@@ -94,6 +96,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
     if (mounted) {
       _refreshOwnerAlerts();
     }
+  }
+
+  void _openContactSupport() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ContactSupportScreen(session: widget.session),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -262,16 +272,22 @@ class _MainShellScreenState extends State<MainShellScreen> {
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
-        backgroundColor: AppColors.headerWarmLight,
+        backgroundColor: AppColors.headerPrimary,
+        foregroundColor: Colors.white,
         elevation: 2,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: AppColors.headerPrimary,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.menu, color: AppColors.textMain),
+          icon: const Icon(Icons.menu, color: Colors.white),
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         title: Text(
           _toolbarTitle,
           style: const TextStyle(
-            color: AppColors.textMain,
+            color: Colors.white,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
@@ -297,7 +313,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       _ownerAlertCount > 0
                           ? Icons.notifications_active
                           : Icons.notifications_outlined,
-                      color: AppColors.textMain,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -579,6 +595,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
                         ],
                 ),
               ),
+              const Divider(color: Color(0x20FFFFFF), height: 1),
+              _DrawerItem(
+                icon: Icons.support_agent_outlined,
+                label: 'Need Help?',
+                selected: false,
+                onTap: () {
+                  Navigator.pop(context);
+                  _openContactSupport();
+                },
+              ),
+              const SizedBox(height: 6),
             ],
           ),
         ),

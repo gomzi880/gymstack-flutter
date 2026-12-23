@@ -11,6 +11,7 @@ import '../../core/utils/html_utils.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/change_password_dialog.dart';
+import '../shared/widgets/need_help_card.dart';
 import '../shared/widgets/plan_details_dialog.dart';
 import 'checkout_summary_screen.dart';
 import 'widgets/product_grid_card.dart';
@@ -900,6 +901,16 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 16),
+            NeedHelpCard(
+              session: widget.session ??
+                  UserSession(
+                    userName: widget.initialMemberName,
+                    userRole: 'member',
+                    gymName: 'GymStack',
+                    memberId: widget.memberId,
+                  ),
             ),
             const SizedBox(height: 16),
           ],

@@ -349,6 +349,24 @@ class ApiService {
     return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
+  Future<SimpleResponse> submitSupportFeedback(
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _dio.post(
+      'support-feedback',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
   static String extractError(Object e, {String fallback = 'Request failed.'}) {
     if (e is DioException) {
       final data = e.response?.data;

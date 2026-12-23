@@ -145,6 +145,10 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
         actions: [
           TextButton(
             onPressed: _items.isEmpty ? null : _dismissAll,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white54,
+            ),
             child: const Text(
               'Mark All Read',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),

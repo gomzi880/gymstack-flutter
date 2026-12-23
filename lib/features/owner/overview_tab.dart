@@ -5,6 +5,7 @@ import '../../core/services/location_service.dart';
 import '../../core/services/session_service.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/change_password_dialog.dart';
+import '../shared/widgets/need_help_card.dart';
 import '../shared/widgets/status_alert_dialog.dart';
 import 'owner_notifications_screen.dart';
 import 'pending_dues_screen.dart';
@@ -36,11 +37,15 @@ class OverviewTab extends StatefulWidget {
   State<OverviewTab> createState() => _OverviewTabState();
 }
 
-class _OverviewTabState extends State<OverviewTab> {
+class _OverviewTabState extends State<OverviewTab>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _latController = TextEditingController();
   final TextEditingController _lngController = TextEditingController();
   final TextEditingController _radiusController =
       TextEditingController(text: '50');
+
+  late final AnimationController _blinkController;
+  late final Animation<double> _blinkOpacity;
 
   bool _loading = true;
   bool _capturingGeo = false;
@@ -54,12 +59,20 @@ class _OverviewTabState extends State<OverviewTab> {
   @override
   void initState() {
     super.initState();
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..repeat(reverse: true);
+    _blinkOpacity = Tween<double>(begin: 0.25, end: 1.0).animate(
+      CurvedAnimation(parent: _blinkController, curve: Curves.easeInOut),
+    );
     _resolvedGymName = widget.gymName;
     _loadOverviewStats();
   }
 
   @override
   void dispose() {
+    _blinkController.dispose();
     _latController.dispose();
     _lngController.dispose();
     _radiusController.dispose();
@@ -385,143 +398,8 @@ class _OverviewTabState extends State<OverviewTab> {
               ],
             ),
             const SizedBox(height: 16),
-            // Prominent Purchase Requests & Alerts Card (above fold)
-            Material(
-              color: AppColors.welcomeSurfaceLowest,
-              elevation: 2,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: _ownerNotifications.isNotEmpty
-                                ? const Color(0xFFECFDF3)
-                                : AppColors.backgroundLight,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.notifications_active_outlined,
-                            color: _ownerNotifications.isNotEmpty
-                                ? const Color(0xFF027A48)
-                                : AppColors.textMuted,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'PURCHASE ALERTS & NOTIFICATIONS',
-                                style: TextStyle(
-                                  color: AppColors.welcomeTextMain,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                              Text(
-                                _ownerNotifications.isEmpty
-                                    ? 'No unread alerts right now'
-                                    : '${_ownerNotifications.length} unread alert(s)',
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const OwnerNotificationsScreen(),
-                              ),
-                            );
-                            if (mounted) _loadOverviewStats();
-                          },
-                          child: const Text(
-                            'Alert List →',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_ownerNotifications.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      ..._ownerNotifications.take(3).map(
-                        (n) => Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: n.type == 'product_request'
-                                ? const Color(0xFFECFDF3)
-                                : AppColors.backgroundLight,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: n.type == 'product_request'
-                                  ? const Color(0xFFA6F4C5)
-                                  : const Color(0xFFEAECF0),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      n.title,
-                                      style: const TextStyle(
-                                        color: AppColors.textMain,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  if (n.createdAt != null &&
-                                      n.createdAt!.isNotEmpty)
-                                    Text(
-                                      n.createdAt!,
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                n.message,
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+            // Professional Blinking Alert Count Card (count only, no inline list)
+            _buildAlertCountCard(),
             const SizedBox(height: 16),
             // Quick Actions Panel
             Material(
@@ -887,6 +765,8 @@ class _OverviewTabState extends State<OverviewTab> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            NeedHelpCard(session: widget.session),
             if (_loading) ...[
               const SizedBox(height: 24),
               const Center(
@@ -895,6 +775,146 @@ class _OverviewTabState extends State<OverviewTab> {
             ],
             const SizedBox(height: 16),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAlertCountCard() {
+    final unreadCount = _ownerNotifications.length;
+    final hasAlerts = unreadCount > 0;
+
+    return Material(
+      color: hasAlerts ? const Color(0xFFFEF3F2) : AppColors.welcomeSurfaceLowest,
+      elevation: 2,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const OwnerNotificationsScreen(),
+            ),
+          );
+          if (mounted) _loadOverviewStats();
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasAlerts
+                  ? const Color(0xFFFECDCA)
+                  : const Color(0xFFEAECF0),
+            ),
+          ),
+          child: Row(
+            children: [
+              FadeTransition(
+                opacity: hasAlerts
+                    ? _blinkOpacity
+                    : const AlwaysStoppedAnimation(1.0),
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: hasAlerts
+                        ? const Color(0xFFB42318)
+                        : const Color(0xFFECFDF3),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$unreadCount',
+                      style: TextStyle(
+                        color: hasAlerts
+                            ? Colors.white
+                            : const Color(0xFF027A48),
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (hasAlerts)
+                          FadeTransition(
+                            opacity: _blinkOpacity,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFB42318),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        Flexible(
+                          child: FadeTransition(
+                            opacity: hasAlerts
+                                ? _blinkOpacity
+                                : const AlwaysStoppedAnimation(1.0),
+                            child: Text(
+                              hasAlerts
+                                  ? '$unreadCount UNREAD ${unreadCount == 1 ? 'ALERT' : 'ALERTS'}'
+                                  : '0 UNREAD ALERTS',
+                              style: TextStyle(
+                                color: hasAlerts
+                                    ? const Color(0xFFB42318)
+                                    : const Color(0xFF027A48),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      hasAlerts
+                          ? 'New alerts waiting for your review'
+                          : 'All purchase & gym alerts are caught up',
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: hasAlerts
+                      ? AppColors.welcomePrimaryContainer
+                      : AppColors.backgroundLight,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Alert List →',
+                  style: TextStyle(
+                    color: hasAlerts ? Colors.white : AppColors.textMain,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

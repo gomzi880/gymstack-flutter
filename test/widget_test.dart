@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gymstack_flutter/app/theme/app_colors.dart';
 import 'package:gymstack_flutter/app/theme/app_theme.dart';
 import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
@@ -16,6 +17,9 @@ import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
+import 'package:gymstack_flutter/features/owner/overview_tab.dart';
+import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
+import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
 
 void main() {
   group('AppDateUtils', () {
@@ -416,5 +420,122 @@ void main() {
       expect(feeDue.member?.id, 9);
       expect(feeDue.member?.mobile, '7400566414');
     });
+
+    testWidgets(
+      'AppBar matches dark Add Member header color and Drawer has Need Help at bottom',
+      (WidgetTester tester) async {
+        expect(
+          AppTheme.lightTheme.appBarTheme.backgroundColor,
+          AppColors.headerPrimary,
+        );
+        expect(
+          AppColors.headerPrimary,
+          AppColors.welcomePrimaryContainer,
+        );
+
+        const session = UserSession(
+          authToken: 'token-123',
+          userName: 'Gautam',
+          userRole: 'owner',
+          gymName: 'IronHub',
+          memberId: 0,
+          loginIdentifier: 'owner@ironhub.in',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const MainShellScreen(session: session),
+          ),
+        );
+        await tester.pump();
+
+        final appBar = tester.widget<AppBar>(find.byType(AppBar));
+        expect(appBar.backgroundColor, AppColors.welcomePrimaryContainer);
+
+        // Open drawer and verify "Need Help?" is present inside the Drawer at the bottom
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Need Help?'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'OverviewTab shows blinking alert counter without inline list and shows Need Help after Account Security',
+      (WidgetTester tester) async {
+        const session = UserSession(
+          authToken: 'token-123',
+          userName: 'Gautam',
+          userRole: 'owner',
+          gymName: 'IronHub',
+          memberId: 0,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: OverviewTab(
+                gymName: 'IronHub',
+                session: session,
+                onAddMemberTap: () {},
+                onWorkoutsTap: () {},
+                onDietsTap: () {},
+                onSendAlertShortcutTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+
+        expect(find.text('0 UNREAD ALERTS'), findsOneWidget);
+        expect(find.text('Alert List →'), findsOneWidget);
+        expect(find.text('Account Security'), findsOneWidget);
+        expect(find.text('Need Help?'), findsOneWidget);
+        expect(
+          find.text('Contact Customer Service (support@gymstack.in)'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'ContactSupportScreen renders pre-filled form and validates empty submission',
+      (WidgetTester tester) async {
+        const session = UserSession(
+          userName: 'Alex Member',
+          userRole: 'member',
+          gymName: 'IronHub',
+          memberId: 0,
+          loginIdentifier: 'alex@ironhub.in',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const ContactSupportScreen(session: session),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Contact Customer Service'), findsOneWidget);
+        expect(find.text('Alex Member'), findsOneWidget);
+        expect(find.text('alex@ironhub.in'), findsOneWidget);
+        expect(find.text('Send to Customer Service'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Send to Customer Service'));
+        await tester.tap(find.text('Send to Customer Service'));
+        await tester.pump();
+        expect(find.text('Please enter a subject'), findsOneWidget);
+        expect(find.text('Please enter your message'), findsOneWidget);
+      },
+    );
   });
 }
