@@ -6,8 +6,10 @@ import '../../core/network/api_service.dart';
 import '../../core/services/member_cart_service.dart';
 import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
+import '../owner/gym_profile_screen.dart';
 import '../shared/contact_support_screen.dart';
 import '../shared/widgets/change_password_dialog.dart';
+import '../shared/widgets/gym_logo_avatar.dart';
 import '../member/member_checkin_tab.dart';
 import '../member/member_dashboard_tab.dart';
 import '../member/member_diet_tab.dart';
@@ -56,16 +58,27 @@ class MainShellScreen extends StatefulWidget {
 class _MainShellScreenState extends State<MainShellScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  late UserSession _session;
   _OwnerTab _ownerTab = _OwnerTab.overview;
   _MemberTab _memberTab = _MemberTab.dashboard;
   int _ownerAlertCount = 0;
   Timer? _alertPollTimer;
 
+  void _onSessionChanged() {
+    final latest = SessionService.instance.sessionNotifier.value;
+    if (latest != null && mounted) {
+      setState(() => _session = latest);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    if (!widget.session.isMember) {
+    _session = widget.session;
+    SessionService.instance.sessionNotifier.addListener(_onSessionChanged);
+    if (!_session.isMember) {
       _refreshOwnerAlerts();
+      _refreshOwnerBranding();
       _alertPollTimer = Timer.periodic(
         const Duration(seconds: 20),
         (_) => _refreshOwnerAlerts(),
@@ -75,8 +88,42 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   void dispose() {
+    SessionService.instance.sessionNotifier.removeListener(_onSessionChanged);
     _alertPollTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _refreshOwnerBranding() async {
+    if (_session.authToken == null || _session.authToken!.isEmpty) return;
+    try {
+      final profile = await ApiService.instance.getUserProfile();
+      if (!mounted) return;
+      final gym = profile.gym;
+      final user = profile.user;
+      final nextGymName = (gym?.name.trim().isNotEmpty ?? false)
+          ? gym!.name.trim()
+          : _session.gymName;
+      final nextUserName = (user?.name.trim().isNotEmpty ?? false)
+          ? user!.name.trim()
+          : _session.userName;
+      final nextLogo = (gym?.logo?.trim().isNotEmpty ?? false)
+          ? gym!.logo!.trim()
+          : _session.gymLogoUrl;
+
+      if (nextGymName != _session.gymName ||
+          nextUserName != _session.userName ||
+          nextLogo != _session.gymLogoUrl) {
+        final updated = _session.copyWith(
+          gymName: nextGymName,
+          userName: nextUserName,
+          gymLogoUrl: nextLogo,
+        );
+        setState(() => _session = updated);
+        await SessionService.instance.saveSession(updated);
+      }
+    } catch (_) {
+      // Ignore transient network errors when refreshing branding.
+    }
   }
 
   Future<void> _refreshOwnerAlerts() async {
@@ -101,13 +148,24 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void _openContactSupport() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ContactSupportScreen(session: widget.session),
+        builder: (_) => ContactSupportScreen(session: _session),
       ),
     );
   }
 
+  Future<void> _openGymProfile() async {
+    final result = await Navigator.of(context).push<UserSession>(
+      MaterialPageRoute(
+        builder: (_) => GymProfileScreen(session: _session),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _session = result);
+    }
+  }
+
   Future<void> _logout() async {
-    if (!widget.session.isMember) {
+    if (!_session.isMember) {
       try {
         await ApiService.instance.logout();
       } catch (_) {
@@ -127,7 +185,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   String get _toolbarTitle {
-    if (widget.session.isMember) {
+    if (_session.isMember) {
       switch (_memberTab) {
         case _MemberTab.dashboard:
           return 'Member Dashboard';
@@ -143,7 +201,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     } else {
       switch (_ownerTab) {
         case _OwnerTab.overview:
-          return widget.session.gymName;
+          return _session.gymName;
         case _OwnerTab.members:
           return 'Members Directory';
         case _OwnerTab.addMember:
@@ -161,7 +219,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   int get _bottomNavIndex {
-    if (widget.session.isMember) {
+    if (_session.isMember) {
       switch (_memberTab) {
         case _MemberTab.dashboard:
           return 0;
@@ -202,32 +260,32 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Widget _buildBody() {
-    if (widget.session.isMember) {
+    if (_session.isMember) {
       switch (_memberTab) {
         case _MemberTab.dashboard:
           return MemberDashboardTab(
-            memberId: widget.session.memberId,
-            initialMemberName: widget.session.userName,
-            session: widget.session,
+            memberId: _session.memberId,
+            initialMemberName: _session.userName,
+            session: _session,
           );
         case _MemberTab.checkin:
           return MemberCheckinTab(
-            memberId: widget.session.memberId,
-            userName: widget.session.userName,
+            memberId: _session.memberId,
+            userName: _session.userName,
           );
         case _MemberTab.workout:
-          return MemberWorkoutTab(memberId: widget.session.memberId);
+          return MemberWorkoutTab(memberId: _session.memberId);
         case _MemberTab.diet:
-          return MemberDietTab(memberId: widget.session.memberId);
+          return MemberDietTab(memberId: _session.memberId);
         case _MemberTab.store:
-          return MemberStoreTab(memberId: widget.session.memberId);
+          return MemberStoreTab(memberId: _session.memberId);
       }
     } else {
       switch (_ownerTab) {
         case _OwnerTab.overview:
           return OverviewTab(
-            gymName: widget.session.gymName,
-            session: widget.session,
+            gymName: _session.gymName,
+            session: _session,
             onAddMemberTap: () =>
                 setState(() => _ownerTab = _OwnerTab.addMember),
             onWorkoutsTap: () =>
@@ -266,7 +324,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isMember = widget.session.isMember;
+    final isMember = _session.isMember;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -284,14 +342,39 @@ class _MainShellScreenState extends State<MainShellScreen> {
           icon: const Icon(Icons.menu, color: Colors.white),
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
-        title: Text(
-          _toolbarTitle,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        titleSpacing: isMember ? NavigationToolbar.kMiddleSpacing : 4,
+        title: isMember
+            ? Text(
+                _toolbarTitle,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : Row(
+                children: [
+                  GymLogoAvatar(
+                    key: const Key('header_gym_logo'),
+                    logoPath: _session.gymLogoUrl,
+                    size: 30,
+                    borderRadius: 7,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _toolbarTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
         actions: isMember
             ? null
             : [
@@ -324,74 +407,108 @@ class _MainShellScreenState extends State<MainShellScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // Navigation Drawer Header (nav_header_main.xml)
+              // Compact Drawer Header with Clickable Fixed-Size Gym Logo
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 color: AppColors.primaryBlue,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Image.asset(
-                      'assets/images/ic_gymstack_logo.png',
-                      width: 140,
-                      height: 40,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.centerLeft,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1, color: Color(0x20FFFFFF)),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: const BoxDecoration(
-                            color: AppColors.accentBlue,
-                            shape: BoxShape.circle,
+                    InkWell(
+                      key: const Key('drawer_gym_logo'),
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: isMember
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              _openGymProfile();
+                            },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          GymLogoAvatar(
+                            logoPath: _session.gymLogoUrl,
+                            size: 46,
+                            borderRadius: 10,
                           ),
-                          child: const Icon(
-                            Icons.person,
-                            color: AppColors.primaryBlue,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.session.userName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                          if (!isMember)
+                            Positioned(
+                              right: -3,
+                              bottom: -3,
+                              child: Container(
+                                width: 17,
+                                height: 17,
+                                decoration: BoxDecoration(
+                                  color: AppColors.welcomePrimaryContainer,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.primaryBlue,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.edit,
+                                  size: 9,
                                   color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                isMember
-                                    ? 'Gym Member Account'
-                                    : 'Gym Owner / Admin',
-                                style: const TextStyle(
-                                  color: AppColors.warningYellow,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: isMember
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                                _openGymProfile();
+                              },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isMember ? 'GymStack' : _session.gymName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
                               ),
-                            ],
-                          ),
+                            ),
+                            Text(
+                              _session.userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xCCFFFFFF),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              isMember
+                                  ? 'Gym Member Account'
+                                  : 'Gym Owner / Admin · Edit Profile',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.warningYellow,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
+              const Divider(height: 1, color: Color(0x20FFFFFF)),
               Expanded(
                 child: ListView(
                   padding: EdgeInsets.zero,
@@ -433,14 +550,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               setState(() => _memberTab = _MemberTab.store);
                             },
                           ),
-                          const Divider(color: Color(0x20FFFFFF)),
+                          const Divider(color: Color(0x20FFFFFF), height: 8),
                           const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            padding: EdgeInsets.fromLTRB(14, 4, 14, 2),
                             child: Text(
                               'Account Actions',
                               style: TextStyle(
                                 color: Color(0x99FFFFFF),
-                                fontSize: 11,
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -453,7 +570,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               Navigator.pop(context);
                               showChangePasswordDialog(
                                 context,
-                                session: widget.session,
+                                session: _session,
                               );
                             },
                           ),
@@ -559,14 +676,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               setState(() => _ownerTab = _OwnerTab.diets);
                             },
                           ),
-                          const Divider(color: Color(0x20FFFFFF)),
+                          const Divider(color: Color(0x20FFFFFF), height: 8),
                           const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            padding: EdgeInsets.fromLTRB(14, 4, 14, 2),
                             child: Text(
                               'Account Actions',
                               style: TextStyle(
                                 color: Color(0x99FFFFFF),
-                                fontSize: 11,
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -579,7 +696,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               Navigator.pop(context);
                               showChangePasswordDialog(
                                 context,
-                                session: widget.session,
+                                session: _session,
                               );
                             },
                           ),
@@ -724,19 +841,32 @@ class _DrawerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.warningYellow : Colors.white;
-    return ListTile(
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+    return Material(
+      color: selected ? const Color(0x14FFFFFF) : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 19),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      selected: selected,
-      selectedTileColor: const Color(0x14FFFFFF),
-      onTap: onTap,
     );
   }
 }

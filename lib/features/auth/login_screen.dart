@@ -95,6 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
             gymName: res.gym?.name ?? 'Gym Name',
             memberId: 0,
             loginIdentifier: identifier,
+            gymLogoUrl: res.gym?.logo,
           );
           await SessionService.instance.saveSession(session);
           if (!mounted) return;

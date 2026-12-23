@@ -1,8 +1,11 @@
 class GymDetails {
   final int id;
   final String name;
+  final String? ownerName;
+  final String? email;
   final String? address;
   final String? phone;
+  final String? logo;
   final String? latitude;
   final String? longitude;
   final int? allowedRadius;
@@ -10,8 +13,11 @@ class GymDetails {
   GymDetails({
     this.id = 0,
     this.name = '',
+    this.ownerName,
+    this.email,
     this.address,
     this.phone,
+    this.logo,
     this.latitude,
     this.longitude,
     this.allowedRadius,
@@ -21,8 +27,11 @@ class GymDetails {
     return GymDetails(
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: json['name']?.toString() ?? '',
+      ownerName: json['owner_name']?.toString(),
+      email: json['email']?.toString(),
       address: json['address']?.toString(),
       phone: json['phone']?.toString(),
+      logo: (json['logo'] ?? json['logo_url'])?.toString(),
       latitude: json['latitude']?.toString(),
       longitude: json['longitude']?.toString(),
       allowedRadius: _toIntOrNull(json['allowed_radius']),
@@ -36,6 +45,8 @@ class User {
   final String email;
   final String? role;
   final String? gymName;
+  final String? status;
+  final String? subscriptionExpiresAt;
 
   User({
     this.id = 0,
@@ -43,6 +54,8 @@ class User {
     this.email = '',
     this.role,
     this.gymName,
+    this.status,
+    this.subscriptionExpiresAt,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -52,6 +65,8 @@ class User {
       email: json['email']?.toString() ?? '',
       role: json['role']?.toString(),
       gymName: json['gym_name']?.toString(),
+      status: json['status']?.toString(),
+      subscriptionExpiresAt: json['subscription_expires_at']?.toString(),
     );
   }
 }
@@ -613,6 +628,70 @@ class SimpleResponse {
       distanceMeters: _toIntOrNull(json['distance_meters']),
       allowedRadius: _toIntOrNull(json['allowed_radius']),
     );
+  }
+}
+
+class SubscriptionSummary {
+  final String planName;
+  final String status;
+  final bool isActive;
+  final String? expiresAt;
+  final int remainingDays;
+
+  const SubscriptionSummary({
+    this.planName = 'Gym Owner License',
+    this.status = 'active',
+    this.isActive = true,
+    this.expiresAt,
+    this.remainingDays = 0,
+  });
+
+  factory SubscriptionSummary.fromTransactionsJson(Map<String, dynamic> json) {
+    final statusMap = json['subscription_status'] is Map
+        ? Map<String, dynamic>.from(json['subscription_status'] as Map)
+        : <String, dynamic>{};
+
+    String resolvedPlan = 'Gym Owner License';
+    final rawTxs = json['transactions'];
+    if (rawTxs is List) {
+      for (final entry in rawTxs) {
+        if (entry is Map) {
+          final payStatus = entry['payment_status']?.toString().toLowerCase() ?? '';
+          final pkg = entry['package'];
+          if (pkg is Map && pkg['name'] != null && (payStatus == 'paid' || resolvedPlan == 'Gym Owner License')) {
+            resolvedPlan = pkg['name'].toString();
+            if (payStatus == 'paid') break;
+          }
+        }
+      }
+    }
+
+    final expiresAt = statusMap['expires_at']?.toString();
+    final isActiveRaw = statusMap['is_active'];
+    final isActive = isActiveRaw is bool
+        ? isActiveRaw
+        : (isActiveRaw?.toString() == 'true' ||
+            (statusMap['status']?.toString().toLowerCase() == 'active'));
+
+    return SubscriptionSummary(
+      planName: resolvedPlan,
+      status: statusMap['status']?.toString() ?? (isActive ? 'active' : 'inactive'),
+      isActive: isActive,
+      expiresAt: expiresAt,
+      remainingDays: _toIntOrNull(statusMap['remaining_days']) ??
+          computeRemainingDays(expiresAt),
+    );
+  }
+
+  static int computeRemainingDays(String? expiresAt) {
+    if (expiresAt == null || expiresAt.trim().isEmpty) return 0;
+    final parsed = DateTime.tryParse(expiresAt.trim());
+    if (parsed == null) return 0;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final exp = DateTime(parsed.year, parsed.month, parsed.day);
+    final diff = exp.difference(today).inDays;
+    return diff < 0 ? 0 : diff;
   }
 }
 

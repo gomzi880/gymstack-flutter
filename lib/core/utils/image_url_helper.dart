@@ -12,6 +12,19 @@ class ImageUrlHelper {
     return trimmed.startsWith('/') ? '$origin$trimmed' : '$origin/$trimmed';
   }
 
+  static String? resolveLogoUrl(String? path) {
+    if (path == null || path.trim().isEmpty) return null;
+    final trimmed = path.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed.replaceFirst('http://localhost:8000', origin);
+    }
+    final clean = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    if (clean.startsWith('storage/') || clean.startsWith('uploads/')) {
+      return '$origin/$clean';
+    }
+    return '$origin/storage/$clean';
+  }
+
   static String workoutBannerUrl(String? level, {String? name}) {
     if (name != null && name.toLowerCase().contains('test dite')) {
       return 'https://lh3.googleusercontent.com/aida-public/AB6AXuDQVzF7WuqNJzzbgKvPmCEm0sQzxfVwyO8-cY4ykXPERfuWp4DGLeQjc7BAxw-ok5kgF0U2PImMflCpkQhBiMa7XLgi4L8tLj5ALNmehCArx7Ms1niJGSTGqW8SU5v8PZpBrThtu4rxbpiF6hUkfQBBqo7UaWFXEvn6av_3zp65d0hEbiflyrKMpCH2dc2vfEDhQrYpAgsPreb0H95ax_9apEwoGdfqx7jSIXKjbjNQocM8XjODomjmFg_CH3ZreJenk6I';

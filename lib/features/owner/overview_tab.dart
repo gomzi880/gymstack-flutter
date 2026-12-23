@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/location_service.dart';
@@ -55,6 +56,7 @@ class _OverviewTabState extends State<OverviewTab>
   List<MapEntry<String, int>> _mixEntries = [];
   int _mixTotal = 0;
   List<NotificationItem> _ownerNotifications = [];
+  SubscriptionSummary? _subscription;
 
   @override
   void initState() {
@@ -185,11 +187,34 @@ class _OverviewTabState extends State<OverviewTab>
       final statsRes = await ApiService.instance.getDashboardStats();
       final members = await ApiService.instance.getAllMembers();
       GymDetails? gymDetails;
+      User? userDetails;
       try {
         final profile = await ApiService.instance.getUserProfile();
         gymDetails = profile.gym;
+        userDetails = profile.user;
       } catch (_) {
         // Ignore if user profile endpoint is unavailable or offline.
+      }
+
+      SubscriptionSummary? subscriptionSummary;
+      try {
+        subscriptionSummary = await ApiService.instance.getOwnerSubscription();
+      } catch (_) {
+        // Fall back to user profile expiry if available.
+      }
+      if ((subscriptionSummary == null || subscriptionSummary.expiresAt == null) &&
+          userDetails?.subscriptionExpiresAt != null) {
+        final exp = userDetails!.subscriptionExpiresAt!;
+        final rem = SubscriptionSummary.computeRemainingDays(exp);
+        final active = (userDetails.status?.toLowerCase() ?? 'active') == 'active' &&
+            rem > 0;
+        subscriptionSummary = SubscriptionSummary(
+          planName: subscriptionSummary?.planName ?? 'Gym Owner License',
+          status: userDetails.status ?? (active ? 'active' : 'expired'),
+          isActive: active,
+          expiresAt: exp,
+          remainingDays: rem,
+        );
       }
 
       List<NotificationItem> ownerAlerts = [];
@@ -223,6 +248,31 @@ class _OverviewTabState extends State<OverviewTab>
         if (gymDetails.name.isNotEmpty) {
           _resolvedGymName = gymDetails.name;
         }
+        if (widget.session != null &&
+            (gymDetails.name.isNotEmpty ||
+                (gymDetails.logo != null && gymDetails.logo!.isNotEmpty))) {
+          final currentSession = widget.session!;
+          final nextName = gymDetails.name.trim().isNotEmpty
+              ? gymDetails.name.trim()
+              : currentSession.gymName;
+          final nextOwner = (userDetails?.name.trim().isNotEmpty ?? false)
+              ? userDetails!.name.trim()
+              : currentSession.userName;
+          final nextLogo = (gymDetails.logo?.trim().isNotEmpty ?? false)
+              ? gymDetails.logo!.trim()
+              : currentSession.gymLogoUrl;
+          if (nextName != currentSession.gymName ||
+              nextOwner != currentSession.userName ||
+              nextLogo != currentSession.gymLogoUrl) {
+            SessionService.instance.saveSession(
+              currentSession.copyWith(
+                gymName: nextName,
+                userName: nextOwner,
+                gymLogoUrl: nextLogo,
+              ),
+            );
+          }
+        }
         if (gymDetails.latitude != null &&
             gymDetails.latitude!.isNotEmpty &&
             _latController.text.isEmpty) {
@@ -242,6 +292,9 @@ class _OverviewTabState extends State<OverviewTab>
         _mixEntries = sorted;
         _mixTotal = plans.length;
         _ownerNotifications = ownerAlerts;
+        if (subscriptionSummary != null) {
+          _subscription = subscriptionSummary;
+        }
         _loading = false;
       });
       widget.onNotificationsUpdated?.call(ownerAlerts.length);
@@ -400,6 +453,9 @@ class _OverviewTabState extends State<OverviewTab>
             const SizedBox(height: 16),
             // Professional Blinking Alert Count Card (count only, no inline list)
             _buildAlertCountCard(),
+            const SizedBox(height: 16),
+            // Gym Subscription Plan & Days Left Countdown Card
+            _buildGymSubscriptionCard(),
             const SizedBox(height: 16),
             // Quick Actions Panel
             Material(
@@ -776,6 +832,182 @@ class _OverviewTabState extends State<OverviewTab>
             const SizedBox(height: 16),
           ],
         ),
+      ),
+    );
+  }
+
+  String _formatReadableDate(String? rawDate) {
+    if (rawDate == null || rawDate.trim().isEmpty) return 'Active License';
+    final parsed = DateTime.tryParse(rawDate.trim());
+    if (parsed == null) return rawDate.trim();
+    return DateFormat('dd MMM yyyy').format(parsed);
+  }
+
+  Widget _buildGymSubscriptionCard() {
+    final sub = _subscription;
+    final isActive = sub?.isActive ?? true;
+    final daysLeft = sub?.remainingDays ?? 0;
+    final planName = sub?.planName ?? 'Gym Owner License';
+    final expiryText = sub != null
+        ? _formatReadableDate(sub.expiresAt)
+        : (_loading ? 'Checking expiry...' : 'Not set');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isActive
+              ? const [Color(0xFF4B49AC), Color(0xFF3F3DA3)]
+              : const [Color(0xFF7A271A), Color(0xFF912018)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F162839),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isActive
+                            ? Icons.verified_user_rounded
+                            : Icons.warning_amber_rounded,
+                        size: 13,
+                        color: isActive
+                            ? const Color(0xFF3F3DA3)
+                            : const Color(0xFFB42318),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          isActive
+                              ? 'Active Gym Owner License'
+                              : 'License Inactive / Expired',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isActive
+                                ? const Color(0xFF3F3DA3)
+                                : const Color(0xFFB42318),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Gym Subscription',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  planName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Expiry Date: $expiryText',
+                  style: const TextStyle(
+                    color: Color(0xE6FFFFFF),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 84, maxWidth: 118),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Validity Remaining',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                const SizedBox(height: 2),
+                Text(
+                  sub == null && _loading ? '--' : '$daysLeft',
+                  style: TextStyle(
+                    color: isActive
+                        ? const Color(0xFF3F3DA3)
+                        : const Color(0xFFB42318),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                Text(
+                  daysLeft == 1 ? 'Day Left' : 'Days Left',
+                  style: TextStyle(
+                    color: isActive
+                        ? const Color(0xFF3F3DA3)
+                        : const Color(0xFFB42318),
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            ),
+          ),
+        ],
       ),
     );
   }

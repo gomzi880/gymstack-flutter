@@ -103,6 +103,61 @@ class ApiService {
     return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
+  Future<LoginResponse> updateGymProfile({
+    required String gymName,
+    required String ownerName,
+    required String phone,
+    required String address,
+    String? logoFilePath,
+  }) async {
+    dynamic body;
+    if (logoFilePath != null && logoFilePath.trim().isNotEmpty) {
+      final cleanPath = logoFilePath.trim();
+      final fileName = cleanPath.split(RegExp(r'[/\\]')).last;
+      body = FormData.fromMap({
+        'name': gymName,
+        'gym_name': gymName,
+        'owner_name': ownerName,
+        'phone': phone,
+        'contact_phone': phone,
+        'address': address,
+        'logo': await MultipartFile.fromFile(cleanPath, filename: fileName),
+      });
+    } else {
+      body = {
+        'name': gymName,
+        'gym_name': gymName,
+        'owner_name': ownerName,
+        'phone': phone,
+        'contact_phone': phone,
+        'address': address,
+      };
+    }
+
+    final res = await _dio.post(
+      'user/gym',
+      data: body,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      if ((res.statusCode ?? 200) >= 400) {
+        throw Exception(data['message']?.toString() ?? 'Failed to update gym profile.');
+      }
+      return LoginResponse.fromJson(data);
+    }
+    return LoginResponse();
+  }
+
+  Future<SubscriptionSummary> getOwnerSubscription() async {
+    final res = await _dio.get('subscription/transactions');
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SubscriptionSummary.fromTransactionsJson(data);
+    }
+    return const SubscriptionSummary();
+  }
+
   // --- Locations ---
 
   Future<List<StateResponse>> getStates() async {

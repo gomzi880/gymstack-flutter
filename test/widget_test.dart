@@ -17,6 +17,7 @@ import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
+import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
 import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
@@ -497,6 +498,9 @@ void main() {
 
         expect(find.text('0 UNREAD ALERTS'), findsOneWidget);
         expect(find.text('Alert List →'), findsOneWidget);
+        expect(find.text('Gym Subscription'), findsOneWidget);
+        expect(find.text('Validity Remaining'), findsOneWidget);
+        expect(find.text('Days Left'), findsOneWidget);
         expect(find.text('Account Security'), findsOneWidget);
         expect(find.text('Need Help?'), findsOneWidget);
         expect(
@@ -535,6 +539,136 @@ void main() {
         await tester.pump();
         expect(find.text('Please enter a subject'), findsOneWidget);
         expect(find.text('Please enter your message'), findsOneWidget);
+      },
+    );
+
+    test('SubscriptionSummary & ImageUrlHelper.resolveLogoUrl parse accurately', () {
+      expect(
+        ImageUrlHelper.resolveLogoUrl('logos/brand.png'),
+        'https://manage.gymstack.in/storage/logos/brand.png',
+      );
+      expect(
+        ImageUrlHelper.resolveLogoUrl('storage/logos/brand.png'),
+        'https://manage.gymstack.in/storage/logos/brand.png',
+      );
+      expect(
+        ImageUrlHelper.resolveLogoUrl('https://cdn.example.com/logo.png'),
+        'https://cdn.example.com/logo.png',
+      );
+
+      final summary = SubscriptionSummary.fromTransactionsJson({
+        'transactions': [
+          {
+            'payment_status': 'Paid',
+            'package': {'name': 'Pro Annual Plan'},
+          },
+        ],
+        'subscription_status': {
+          'status': 'active',
+          'is_active': true,
+          'expires_at': '2027-01-31',
+          'remaining_days': 39,
+        },
+      });
+
+      expect(summary.planName, 'Pro Annual Plan');
+      expect(summary.isActive, isTrue);
+      expect(summary.expiresAt, '2027-01-31');
+      expect(summary.remainingDays, 39);
+    });
+
+    testWidgets(
+      'Compact Owner Drawer fits all links without scrolling on 375x667, opens GymProfileScreen on logo tap, and syncs branding live',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(375, 667);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const session = UserSession(
+          authToken: 'token-123',
+          userName: 'Gautam Gupta',
+          userRole: 'owner',
+          gymName: 'Technets',
+          memberId: 0,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const MainShellScreen(session: session),
+          ),
+        );
+        await tester.pump();
+
+        // Top Header displays fixed-size logo directly before Gym Brand Name
+        expect(find.byKey(const Key('header_gym_logo')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Technets'),
+          ),
+          findsOneWidget,
+        );
+
+        // Open compact drawer and verify all items including Logout & Need Help fit visibly within 667px height
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        final logoutInDrawer = find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Logout'),
+        );
+        final needHelpInDrawer = find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Need Help?'),
+        );
+        expect(logoutInDrawer, findsOneWidget);
+        expect(needHelpInDrawer, findsOneWidget);
+        expect(
+          tester.getBottomRight(needHelpInDrawer).dy,
+          lessThanOrEqualTo(667),
+        );
+        expect(
+          tester.getBottomRight(logoutInDrawer).dy,
+          lessThan(tester.getTopLeft(needHelpInDrawer).dy),
+        );
+
+        // Tapping sidebar logo opens Gym Profile & Settings page
+        await tester.tap(find.byKey(const Key('drawer_gym_logo')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(GymProfileScreen), findsOneWidget);
+        expect(find.text('Gym Profile & Settings'), findsOneWidget);
+        expect(find.text('Gym Brand Name'), findsOneWidget);
+        expect(find.text('Owner / Admin Name'), findsOneWidget);
+        expect(find.text('Contact Telephone / Mobile'), findsOneWidget);
+        expect(find.text('Gym Center Address'), findsOneWidget);
+        expect(find.text('Upload Gym Logo'), findsOneWidget);
+
+        // Pop back and simulate session update from GymProfileScreen save -> immediate sync in Top Header
+        Navigator.of(tester.element(find.byType(GymProfileScreen))).pop();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await SessionService.instance.saveSession(
+          session.copyWith(
+            gymName: 'Apex Barbell',
+            userName: 'Gautam',
+            gymLogoUrl: 'storage/logos/apex.png',
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Apex Barbell'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });
