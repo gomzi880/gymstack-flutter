@@ -5,6 +5,7 @@ import '../../core/network/api_service.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/plan_details_dialog.dart';
+import 'widgets/plan_management_dialogs.dart';
 
 /// Exact Flutter replica of `tab_diets.xml` + `item_diet.xml` + `DietsAdapter.kt`.
 class DietsTab extends StatefulWidget {
@@ -45,6 +46,36 @@ class _DietsTabState extends State<DietsTab> {
     }
   }
 
+  Future<void> _openCreateDiet() async {
+    final created = await showDietPlanEditorDialog(context);
+    if (created && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Diet plan created successfully!'),
+          backgroundColor: Color(0xFF027A48),
+        ),
+      );
+      _loadDiets();
+    }
+  }
+
+  Future<void> _openEditDiet(DietPlan diet) async {
+    final saved = await showDietPlanEditorDialog(context, existing: diet);
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            diet.isMaster
+                ? 'Saved as your custom gym diet plan!'
+                : 'Diet plan updated!',
+          ),
+          backgroundColor: const Color(0xFF027A48),
+        ),
+      );
+      _loadDiets();
+    }
+  }
+
   List<DietPlan> get _filteredDiets {
     switch (_activeFilter) {
       case 'Loss':
@@ -77,19 +108,39 @@ class _DietsTabState extends State<DietsTab> {
             'Diet Templates',
             style: TextStyle(
               color: AppColors.textMain,
-              fontSize: 22,
+              fontSize: 21,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 2),
           const Text(
-            'Design calorie target templates and meal plans',
+            'Pre-built & custom nutrition plans ready to assign',
             style: TextStyle(
               color: AppColors.textMuted,
-              fontSize: 13,
+              fontSize: 12,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: ElevatedButton.icon(
+              onPressed: _openCreateDiet,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.welcomePrimaryContainer,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text(
+                'Add New Diet Plan',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -114,7 +165,7 @@ class _DietsTabState extends State<DietsTab> {
                 ),
                 const SizedBox(width: 4),
                 _DietFilterPill(
-                  label: 'Bulking',
+                  label: 'Weight Gain / Pro',
                   selected: _activeFilter == 'Bulking',
                   rightRounded: true,
                   onTap: () => setState(() => _activeFilter = 'Bulking'),
@@ -202,6 +253,31 @@ class _DietsTabState extends State<DietsTab> {
                                         ),
                                       ),
                                     ),
+                                    Positioned(
+                                      top: 12,
+                                      right: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: diet.isMaster
+                                              ? const Color(0xE6344054)
+                                              : const Color(0xFF027A48),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          diet.isMaster ? 'MASTER' : 'CUSTOM',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -258,37 +334,126 @@ class _DietsTabState extends State<DietsTab> {
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      height: 36,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          showPlanDetailsDialog(
-                                            context,
-                                            title: diet.name,
-                                            badge: '$calText KCAL',
-                                            contentHtml: diet.description ??
-                                                'No description provided.',
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              AppColors.warningYellow,
-                                          foregroundColor: Colors.white,
-                                          elevation: 0,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: ElevatedButton(
+                                              onPressed: () {
+                                                showPlanDetailsDialog(
+                                                  context,
+                                                  title: diet.name,
+                                                  badge: '$calText KCAL',
+                                                  contentHtml: diet.description ??
+                                                      'No description provided.',
+                                                );
+                                              },
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.warningYellow,
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              child: const Text(
+                                                'VIEW',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                        child: const Text(
-                                          'VIEW PLAN',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: OutlinedButton.icon(
+                                              onPressed: () =>
+                                                  _openEditDiet(diet),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: AppColors
+                                                    .welcomePrimaryContainer,
+                                                side: const BorderSide(
+                                                  color: AppColors
+                                                      .welcomePrimaryContainer,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 14,
+                                              ),
+                                              label: const Text(
+                                                'EDIT',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 4,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: ElevatedButton.icon(
+                                              onPressed: () =>
+                                                  showAssignPlanToMemberDialog(
+                                                context,
+                                                planId: diet.id,
+                                                planName: diet.name,
+                                                isWorkout: false,
+                                              ),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.primaryBlue,
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              icon: const Icon(
+                                                Icons.person_add_alt_1_outlined,
+                                                size: 14,
+                                              ),
+                                              label: const Text(
+                                                'ASSIGN',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

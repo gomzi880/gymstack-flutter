@@ -406,6 +406,8 @@ class CartItem {
 
 class WorkoutPlan {
   final int id;
+  final int? gymId;
+  final bool isMaster;
   final String name;
   final String? level;
   final String? duration;
@@ -414,6 +416,8 @@ class WorkoutPlan {
 
   WorkoutPlan({
     this.id = 0,
+    this.gymId,
+    this.isMaster = false,
     this.name = '',
     this.level = 'Beginner',
     this.duration,
@@ -422,8 +426,16 @@ class WorkoutPlan {
   });
 
   factory WorkoutPlan.fromJson(Map<String, dynamic> json) {
+    final masterRaw = json['is_master'];
+    final masterBool = masterRaw is bool
+        ? masterRaw
+        : (masterRaw is num
+            ? masterRaw.toInt() == 1
+            : masterRaw?.toString() == 'true' || masterRaw?.toString() == '1');
     return WorkoutPlan(
       id: (json['id'] as num?)?.toInt() ?? 0,
+      gymId: _toIntOrNull(json['gym_id']),
+      isMaster: masterBool,
       name: json['name']?.toString() ?? '',
       level: json['level']?.toString() ?? 'Beginner',
       duration: json['duration']?.toString(),
@@ -434,6 +446,8 @@ class WorkoutPlan {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (gymId != null) 'gym_id': gymId,
+        'is_master': isMaster,
         'name': name,
         'level': level,
         'duration': duration,
@@ -444,20 +458,32 @@ class WorkoutPlan {
 
 class DietPlan {
   final int id;
+  final int? gymId;
+  final bool isMaster;
   final String name;
   final String? calorieTarget;
   final String? description;
 
   DietPlan({
     this.id = 0,
+    this.gymId,
+    this.isMaster = false,
     this.name = '',
     this.calorieTarget,
     this.description,
   });
 
   factory DietPlan.fromJson(Map<String, dynamic> json) {
+    final masterRaw = json['is_master'];
+    final masterBool = masterRaw is bool
+        ? masterRaw
+        : (masterRaw is num
+            ? masterRaw.toInt() == 1
+            : masterRaw?.toString() == 'true' || masterRaw?.toString() == '1');
     return DietPlan(
       id: (json['id'] as num?)?.toInt() ?? 0,
+      gymId: _toIntOrNull(json['gym_id']),
+      isMaster: masterBool,
       name: json['name']?.toString() ?? '',
       calorieTarget: json['calorie_target']?.toString(),
       description: json['description']?.toString(),
@@ -466,6 +492,8 @@ class DietPlan {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (gymId != null) 'gym_id': gymId,
+        'is_master': isMaster,
         'name': name,
         'calorie_target': calorieTarget,
         'description': description,

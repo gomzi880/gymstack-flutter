@@ -279,7 +279,22 @@ class ApiService {
   }
 
   Future<WorkoutPlan> createWorkout(WorkoutPlan workout) async {
-    final res = await _dio.post('workouts', data: workout.toJson());
+    final res = await _dio.post('workouts', data: {
+      'name': workout.name,
+      'level': workout.level ?? 'Beginner',
+      'duration': workout.duration ?? '45 mins',
+      'exercises': workout.exercises ?? '',
+    });
+    return WorkoutPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<WorkoutPlan> updateWorkout(int id, WorkoutPlan workout) async {
+    final res = await _dio.put('workouts/$id', data: {
+      'name': workout.name,
+      'level': workout.level ?? 'Beginner',
+      'duration': workout.duration ?? '45 mins',
+      'exercises': workout.exercises ?? '',
+    });
     return WorkoutPlan.fromJson(res.data as Map<String, dynamic>);
   }
 
@@ -293,7 +308,20 @@ class ApiService {
   }
 
   Future<DietPlan> createDiet(DietPlan diet) async {
-    final res = await _dio.post('diets', data: diet.toJson());
+    final res = await _dio.post('diets', data: {
+      'name': diet.name,
+      'calorie_target': diet.calorieTarget ?? '2000 kcal',
+      'description': diet.description ?? '',
+    });
+    return DietPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<DietPlan> updateDiet(int id, DietPlan diet) async {
+    final res = await _dio.put('diets/$id', data: {
+      'name': diet.name,
+      'calorie_target': diet.calorieTarget ?? '2000 kcal',
+      'description': diet.description ?? '',
+    });
     return DietPlan.fromJson(res.data as Map<String, dynamic>);
   }
 

@@ -5,6 +5,7 @@ import '../../core/network/api_service.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/plan_details_dialog.dart';
+import 'widgets/plan_management_dialogs.dart';
 
 /// Exact Flutter replica of `tab_workouts.xml` + `item_workout.xml` + `WorkoutsAdapter.kt`.
 class WorkoutsTab extends StatefulWidget {
@@ -45,6 +46,36 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
     }
   }
 
+  Future<void> _openCreateWorkout() async {
+    final created = await showWorkoutPlanEditorDialog(context);
+    if (created && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Workout plan created successfully!'),
+          backgroundColor: Color(0xFF027A48),
+        ),
+      );
+      _loadWorkouts();
+    }
+  }
+
+  Future<void> _openEditWorkout(WorkoutPlan plan) async {
+    final saved = await showWorkoutPlanEditorDialog(context, existing: plan);
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            plan.isMaster
+                ? 'Saved as your custom gym workout plan!'
+                : 'Workout plan updated!',
+          ),
+          backgroundColor: const Color(0xFF027A48),
+        ),
+      );
+      _loadWorkouts();
+    }
+  }
+
   List<WorkoutPlan> get _filteredWorkouts {
     if (_activeFilter == 'All') return _allWorkouts;
     return _allWorkouts
@@ -64,19 +95,39 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             'Workout Templates',
             style: TextStyle(
               color: AppColors.textMain,
-              fontSize: 22,
+              fontSize: 21,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 2),
           const Text(
-            'Design and configure client workout routine templates',
+            'Pre-built & custom workout plans ready to assign',
             style: TextStyle(
               color: AppColors.textMuted,
-              fontSize: 13,
+              fontSize: 12,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: ElevatedButton.icon(
+              onPressed: _openCreateWorkout,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.welcomePrimaryContainer,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text(
+                'Add New Workout Plan',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -189,6 +240,31 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                                         ),
                                       ),
                                     ),
+                                    Positioned(
+                                      top: 12,
+                                      right: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: w.isMaster
+                                              ? const Color(0xE6344054)
+                                              : const Color(0xFF027A48),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          w.isMaster ? 'MASTER' : 'CUSTOM',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -245,37 +321,126 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      height: 36,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          showPlanDetailsDialog(
-                                            context,
-                                            title: w.name,
-                                            badge: level,
-                                            contentHtml: w.exercises ??
-                                                'No exercises details provided.',
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              AppColors.warningYellow,
-                                          foregroundColor: Colors.white,
-                                          elevation: 0,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: ElevatedButton(
+                                              onPressed: () {
+                                                showPlanDetailsDialog(
+                                                  context,
+                                                  title: w.name,
+                                                  badge: level,
+                                                  contentHtml: w.exercises ??
+                                                      'No exercises details provided.',
+                                                );
+                                              },
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.warningYellow,
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              child: const Text(
+                                                'VIEW',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                        child: const Text(
-                                          'VIEW PLAN',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: OutlinedButton.icon(
+                                              onPressed: () =>
+                                                  _openEditWorkout(w),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: AppColors
+                                                    .welcomePrimaryContainer,
+                                                side: const BorderSide(
+                                                  color: AppColors
+                                                      .welcomePrimaryContainer,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 14,
+                                              ),
+                                              label: const Text(
+                                                'EDIT',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 4,
+                                          child: SizedBox(
+                                            height: 36,
+                                            child: ElevatedButton.icon(
+                                              onPressed: () =>
+                                                  showAssignPlanToMemberDialog(
+                                                context,
+                                                planId: w.id,
+                                                planName: w.name,
+                                                isWorkout: true,
+                                              ),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppColors.primaryBlue,
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              icon: const Icon(
+                                                Icons.person_add_alt_1_outlined,
+                                                size: 14,
+                                              ),
+                                              label: const Text(
+                                                'ASSIGN',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

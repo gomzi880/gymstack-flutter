@@ -17,9 +17,12 @@ import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
+import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
+import 'package:gymstack_flutter/features/owner/widgets/plan_management_dialogs.dart';
+import 'package:gymstack_flutter/features/owner/workouts_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
 import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
 
@@ -698,6 +701,118 @@ void main() {
         expect(find.text('Gym Geo-Fence Location Settings'), findsOneWidget);
         expect(find.text('Capture Location'), findsOneWidget);
         expect(find.text('Save Settings'), findsOneWidget);
+      },
+    );
+
+    test('WorkoutPlan and DietPlan parse is_master and gym_id flags cleanly', () {
+      final masterW = WorkoutPlan.fromJson({
+        'id': 1,
+        'gym_id': null,
+        'is_master': 1,
+        'name': 'Foundation Full Body 3-Day Split',
+        'level': 'Beginner',
+        'duration': '45 mins',
+        'exercises': '[{"dayName":"Day 1","exercises":[]}]',
+      });
+      expect(masterW.isMaster, isTrue);
+      expect(masterW.gymId, isNull);
+
+      final customD = DietPlan.fromJson({
+        'id': 9,
+        'gym_id': 4,
+        'is_master': false,
+        'name': 'Custom 1800 Cut',
+        'calorie_target': '1800 kcal',
+        'description': 'High protein meals',
+      });
+      expect(customD.isMaster, isFalse);
+      expect(customD.gymId, 4);
+    });
+
+    testWidgets(
+      'WorkoutsTab and DietsTab render Add New Plan buttons and master template copy-on-edit notices',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(375, 667);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: WorkoutsTab()),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Add New Workout Plan'), findsOneWidget);
+
+        await tester.tap(find.text('Add New Workout Plan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Workout Plan Name'), findsOneWidget);
+        expect(find.text('Create Plan'), findsOneWidget);
+
+        await tester.tap(find.text('Create Plan'));
+        await tester.pump();
+        expect(
+          find.text('Please fill in Name, Duration, and Exercises.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // DietsTab Add New Diet Plan
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('diets_tab_test'),
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: DietsTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Add New Diet Plan'), findsOneWidget);
+
+        await tester.tap(find.text('Add New Diet Plan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Diet Plan Name'), findsOneWidget);
+        expect(find.text('Quick Goal Preset'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // Master workout customization banner test
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('master_workout_edit_test'),
+            theme: AppTheme.lightTheme,
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => showWorkoutPlanEditorDialog(
+                    ctx,
+                    existing: WorkoutPlan(
+                      id: 10,
+                      isMaster: true,
+                      name: 'Pro Hypertrophy PPL',
+                      level: 'Advanced',
+                      duration: '75 mins',
+                      exercises: 'Squat 4x8',
+                    ),
+                  ),
+                  child: const Text('OPEN_EDIT'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('OPEN_EDIT'));
+        await tester.pumpAndSettle();
+        expect(find.text('Customize Master Workout'), findsOneWidget);
+        expect(find.text('Save Custom Copy'), findsOneWidget);
+        expect(
+          find.textContaining('creates your own custom copy for your gym'),
+          findsOneWidget,
+        );
       },
     );
   });
