@@ -459,20 +459,26 @@ class DietPlan {
 
 class NotificationItem {
   final int id;
+  final String rawId;
   final String title;
   final String message;
   final String? type;
   final bool isRead;
   final String? createdAt;
+  final Member? member;
 
   NotificationItem({
     this.id = 0,
+    this.rawId = '',
     this.title = '',
     this.message = '',
     this.type = 'product_request',
     this.isRead = false,
     this.createdAt,
+    this.member,
   });
+
+  String get actionId => id > 0 ? id.toString() : rawId;
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
     final readVal = json['is_read'];
@@ -483,12 +489,16 @@ class NotificationItem {
       id: (json['db_id'] as num?)?.toInt() ??
           (json['id'] as num?)?.toInt() ??
           0,
+      rawId: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       message: json['message']?.toString() ?? '',
       type: json['type']?.toString() ?? 'product_request',
       isRead: readBool,
       createdAt:
           json['created_at']?.toString() ?? json['time']?.toString(),
+      member: json['member'] is Map<String, dynamic>
+          ? Member.fromJson(json['member'] as Map<String, dynamic>)
+          : null,
     );
   }
 }

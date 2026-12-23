@@ -6,6 +6,7 @@ import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
 import 'package:gymstack_flutter/core/utils/password_strength.dart';
+import 'package:gymstack_flutter/core/utils/whatsapp_helper.dart';
 import 'package:gymstack_flutter/core/services/location_service.dart';
 import 'package:gymstack_flutter/core/services/member_cart_service.dart';
 import 'package:gymstack_flutter/core/services/session_service.dart';
@@ -351,6 +352,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('About this product'), findsOneWidget);
       expect(find.text('Send Request'), findsOneWidget);
+    });
+
+    test('WhatsAppHelper normalizes phone numbers and builds wa.me URI', () {
+      expect(WhatsAppHelper.normalizePhone('9876543210'), '919876543210');
+      expect(WhatsAppHelper.normalizePhone('+91 98765-43210'), '919876543210');
+      expect(WhatsAppHelper.normalizePhone('09876543210'), '919876543210');
+      expect(WhatsAppHelper.normalizePhone('12345'), isNull);
+
+      final uri = WhatsAppHelper.buildWaMeUri(
+        phone: '9876543210',
+        message: 'Hi Member',
+      );
+      expect(uri.toString(), 'https://wa.me/919876543210?text=Hi+Member');
+    });
+
+    test('NotificationItem parses owner product request payload', () {
+      final item = NotificationItem.fromJson({
+        'id': 'req-45',
+        'db_id': 45,
+        'type': 'product_request',
+        'title': 'Product Purchase Request: Alex',
+        'message': 'Whey x1 Total: Rs.1999',
+        'is_read': false,
+        'time': 'Just now',
+        'member': {'id': 9, 'name': 'Alex', 'mobile': '9876543210'},
+      });
+
+      expect(item.id, 45);
+      expect(item.rawId, 'req-45');
+      expect(item.actionId, '45');
+      expect(item.type, 'product_request');
+      expect(item.isRead, isFalse);
+      expect(item.createdAt, 'Just now');
+      expect(item.member?.mobile, '9876543210');
     });
   });
 }

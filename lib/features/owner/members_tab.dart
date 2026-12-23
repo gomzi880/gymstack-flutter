@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/utils/image_url_helper.dart';
+import '../../core/utils/whatsapp_helper.dart';
 import '../../data/models/models.dart';
 import 'member_details_screen.dart';
 
@@ -90,25 +90,31 @@ class _MembersTabState extends State<MembersTab> {
     return list;
   }
 
-  Future<void> _sendEmail(Member member) async {
-    final uri = Uri(
-      scheme: 'mailto',
-      path: member.email ?? '',
-      queryParameters: {'subject': 'GymStack Alert'},
-    );
-    try {
-      final launched = await launchUrl(uri);
-      if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No email app found')),
-        );
-      }
-    } catch (_) {
+  Future<void> _sendWhatsAppMessage(Member member) async {
+    final phone = member.mobile;
+    if (WhatsAppHelper.normalizePhone(phone) == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No email app found')),
+          const SnackBar(
+            content: Text('Valid mobile number not found for this member.'),
+          ),
         );
       }
+      return;
+    }
+
+    final message =
+        'Hi ${member.name}, greetings from GymStack! Reach out if you need any assistance with your membership.';
+    final launched = await WhatsAppHelper.sendMessage(
+      phone: phone,
+      message: message,
+    );
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open WhatsApp on this device.'),
+        ),
+      );
     }
   }
 
@@ -320,7 +326,7 @@ class _MembersTabState extends State<MembersTab> {
                         }
                         _loadData();
                       },
-                      onMailTap: () => _sendEmail(member),
+                      onWhatsAppTap: () => _sendWhatsAppMessage(member),
                     );
                   },
                 ),
@@ -447,12 +453,12 @@ class _SegmentChip extends StatelessWidget {
 class _MemberCard extends StatelessWidget {
   final Member member;
   final VoidCallback onViewProfile;
-  final VoidCallback onMailTap;
+  final VoidCallback onWhatsAppTap;
 
   const _MemberCard({
     required this.member,
     required this.onViewProfile,
-    required this.onMailTap,
+    required this.onWhatsAppTap,
   });
 
   @override
@@ -624,18 +630,27 @@ class _MemberCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: AppColors.welcomeBg,
+                    color: const Color(0xFFECFDF3),
                     borderRadius: BorderRadius.circular(8),
                     child: InkWell(
-                      onTap: onMailTap,
+                      onTap: onWhatsAppTap,
                       borderRadius: BorderRadius.circular(8),
-                      child: const SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Icon(
-                          Icons.email_outlined,
-                          size: 18,
-                          color: AppColors.welcomeTextMuted,
+                      child: Tooltip(
+                        message: 'Send WhatsApp Message',
+                        child: Container(
+                          width: 38,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFA6F4C5),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.chat_rounded,
+                            size: 18,
+                            color: Color(0xFF027A48),
+                          ),
                         ),
                       ),
                     ),

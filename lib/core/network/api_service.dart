@@ -311,6 +311,16 @@ class ApiService {
         .toList();
   }
 
+  Future<SimpleResponse> markOwnerNotificationRead(String id) async {
+    final res = await _dio.post('notifications/$id/read');
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> dismissAllOwnerNotifications() async {
+    final res = await _dio.post('notifications/dismiss-all');
+    return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
   Future<SimpleResponse> requestProduct(Map<String, dynamic> payload) async {
     final res = await _dio.post(
       'member-portal/request-product',

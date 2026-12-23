@@ -60,6 +60,7 @@
 		<string>mailto</string>
 		<string>https</string>
 		<string>http</string>
+		<string>whatsapp</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

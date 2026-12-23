@@ -15,6 +15,7 @@ import '../owner/diets_tab.dart';
 import '../owner/members_tab.dart';
 import '../owner/memberships_tab.dart';
 import '../owner/overview_tab.dart';
+import '../owner/owner_notifications_screen.dart';
 import '../owner/pending_dues_screen.dart';
 import '../owner/store_tab.dart';
 import '../owner/workouts_tab.dart';
@@ -54,6 +55,34 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   _OwnerTab _ownerTab = _OwnerTab.overview;
   _MemberTab _memberTab = _MemberTab.dashboard;
+  int _ownerAlertCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.session.isMember) {
+      _refreshOwnerAlerts();
+    }
+  }
+
+  Future<void> _refreshOwnerAlerts() async {
+    try {
+      final alerts = await ApiService.instance.getOwnerNotifications();
+      if (!mounted) return;
+      setState(() => _ownerAlertCount = alerts.length);
+    } catch (_) {
+      // Ignore transient network errors
+    }
+  }
+
+  Future<void> _openOwnerAlerts() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const OwnerNotificationsScreen()),
+    );
+    if (mounted) {
+      _refreshOwnerAlerts();
+    }
+  }
 
   Future<void> _logout() async {
     if (!widget.session.isMember) {
@@ -185,6 +214,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
             onSendAlertShortcutTap: () =>
                 setState(() => _ownerTab = _OwnerTab.members),
             onNavigateTab: _handleReturnedTabKey,
+            onNotificationsUpdated: (count) {
+              if (mounted && count != _ownerAlertCount) {
+                setState(() => _ownerAlertCount = count);
+              }
+            },
           );
         case _OwnerTab.members:
           return MembersTab(
@@ -230,6 +264,22 @@ class _MainShellScreenState extends State<MainShellScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        actions: isMember
+            ? null
+            : [
+                IconButton(
+                  tooltip: 'Alerts & Notifications',
+                  onPressed: _openOwnerAlerts,
+                  icon: Badge(
+                    isLabelVisible: _ownerAlertCount > 0,
+                    label: Text('$_ownerAlertCount'),
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      color: AppColors.textMain,
+                    ),
+                  ),
+                ),
+              ],
       ),
       drawer: Drawer(
         backgroundColor: AppColors.primaryBlue,
@@ -387,6 +437,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             onTap: () {
                               Navigator.pop(context);
                               setState(() => _ownerTab = _OwnerTab.overview);
+                            },
+                          ),
+                          _DrawerItem(
+                            icon: Icons.notifications_active_outlined,
+                            label: _ownerAlertCount > 0
+                                ? 'Alerts & Notifications ($_ownerAlertCount)'
+                                : 'Alerts & Notifications',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              _openOwnerAlerts();
                             },
                           ),
                           _DrawerItem(

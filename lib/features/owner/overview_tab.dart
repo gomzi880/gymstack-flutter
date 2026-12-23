@@ -6,6 +6,7 @@ import '../../core/services/session_service.dart';
 import '../../data/models/models.dart';
 import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/status_alert_dialog.dart';
+import 'owner_notifications_screen.dart';
 import 'pending_dues_screen.dart';
 
 /// Exact Flutter replica of `tab_overview.xml` and `MainActivity.showOverviewTab()`.
@@ -15,6 +16,7 @@ class OverviewTab extends StatefulWidget {
   final VoidCallback onDietsTap;
   final VoidCallback onSendAlertShortcutTap;
   final void Function(String tabKey)? onNavigateTab;
+  final void Function(int unreadCount)? onNotificationsUpdated;
   final String gymName;
   final UserSession? session;
 
@@ -25,6 +27,7 @@ class OverviewTab extends StatefulWidget {
     required this.onDietsTap,
     required this.onSendAlertShortcutTap,
     this.onNavigateTab,
+    this.onNotificationsUpdated,
     this.gymName = 'Gym',
     this.session,
   });
@@ -222,6 +225,7 @@ class _OverviewTabState extends State<OverviewTab> {
         _ownerNotifications = ownerAlerts;
         _loading = false;
       });
+      widget.onNotificationsUpdated?.call(ownerAlerts.length);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -373,6 +377,144 @@ class _OverviewTabState extends State<OverviewTab> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            // Prominent Purchase Requests & Alerts Card (above fold)
+            Material(
+              color: AppColors.welcomeSurfaceLowest,
+              elevation: 2,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: _ownerNotifications.isNotEmpty
+                                ? const Color(0xFFECFDF3)
+                                : AppColors.backgroundLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.notifications_active_outlined,
+                            color: _ownerNotifications.isNotEmpty
+                                ? const Color(0xFF027A48)
+                                : AppColors.textMuted,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'PURCHASE ALERTS & NOTIFICATIONS',
+                                style: TextStyle(
+                                  color: AppColors.welcomeTextMain,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              Text(
+                                _ownerNotifications.isEmpty
+                                    ? 'No unread alerts right now'
+                                    : '${_ownerNotifications.length} unread alert(s)',
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const OwnerNotificationsScreen(),
+                              ),
+                            );
+                            if (mounted) _loadOverviewStats();
+                          },
+                          child: const Text(
+                            'Alert List →',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_ownerNotifications.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      ..._ownerNotifications.take(3).map(
+                        (n) => Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: n.type == 'product_request'
+                                ? const Color(0xFFECFDF3)
+                                : AppColors.backgroundLight,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: n.type == 'product_request'
+                                  ? const Color(0xFFA6F4C5)
+                                  : const Color(0xFFEAECF0),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      n.title,
+                                      style: const TextStyle(
+                                        color: AppColors.textMain,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  if (n.createdAt != null &&
+                                      n.createdAt!.isNotEmpty)
+                                    Text(
+                                      n.createdAt!,
+                                      style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                n.message,
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             // Quick Actions Panel
@@ -731,113 +873,6 @@ class _OverviewTabState extends State<OverviewTab> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            if (_ownerNotifications.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Material(
-                color: AppColors.welcomeSurfaceLowest,
-                elevation: 2,
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.notifications_active_outlined,
-                            color: AppColors.warningYellow,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              'MEMBER NOTIFICATIONS & ORDERS',
-                              style: TextStyle(
-                                color: AppColors.welcomeTextMain,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.accentBlue,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${_ownerNotifications.length}',
-                              style: const TextStyle(
-                                color: AppColors.primaryBlue,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ..._ownerNotifications.take(5).map(
-                        (n) => Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.backgroundLight,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: const Color(0xFFEAECF0),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      n.title,
-                                      style: const TextStyle(
-                                        color: AppColors.textMain,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  if (n.createdAt != null &&
-                                      n.createdAt!.isNotEmpty)
-                                    Text(
-                                      n.createdAt!,
-                                      style: const TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                n.message,
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),
