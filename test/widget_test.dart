@@ -651,9 +651,11 @@ void main() {
         expect(find.text('Gym Center Address'), findsOneWidget);
         expect(find.text('Upload Gym Logo'), findsOneWidget);
 
-        // Pop back and simulate session update from GymProfileScreen save -> immediate sync in Top Header
+        // Pop back and allow route transition to complete cleanly on both Android and iOS runners
         Navigator.of(tester.element(find.byType(GymProfileScreen))).pop();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pump(const Duration(milliseconds: 450));
 
         await SessionService.instance.saveSession(
           session.copyWith(
