@@ -17,6 +17,7 @@ class WorkoutsTab extends StatefulWidget {
 
 class _WorkoutsTabState extends State<WorkoutsTab> {
   List<WorkoutPlan> _allWorkouts = [];
+  String _activeSourceFilter = 'All'; // All | Default | Custom
   String _activeFilter = 'All';
   bool _loading = true;
 
@@ -77,10 +78,15 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
   }
 
   List<WorkoutPlan> get _filteredWorkouts {
-    if (_activeFilter == 'All') return _allWorkouts;
-    return _allWorkouts
-        .where((w) => (w.level ?? '').toLowerCase() == _activeFilter.toLowerCase())
-        .toList();
+    return _allWorkouts.where((w) {
+      if (_activeSourceFilter == 'Default' && !w.isMaster) return false;
+      if (_activeSourceFilter == 'Custom' && w.isMaster) return false;
+      if (_activeFilter != 'All' &&
+          (w.level ?? '').toLowerCase() != _activeFilter.toLowerCase()) {
+        return false;
+      }
+      return true;
+    }).toList();
   }
 
   @override
@@ -128,12 +134,43 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
             ),
           ),
           const SizedBox(height: 10),
+          // Default Templates vs My Custom Gym Plans filter
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 _FilterPill(
-                  label: 'All',
+                  label: 'All (${_allWorkouts.length})',
+                  selected: _activeSourceFilter == 'All',
+                  leftRounded: true,
+                  onTap: () => setState(() => _activeSourceFilter = 'All'),
+                ),
+                const SizedBox(width: 4),
+                _FilterPill(
+                  label:
+                      'Default Templates (${_allWorkouts.where((w) => w.isMaster).length})',
+                  selected: _activeSourceFilter == 'Default',
+                  onTap: () => setState(() => _activeSourceFilter = 'Default'),
+                ),
+                const SizedBox(width: 4),
+                _FilterPill(
+                  label:
+                      'My Custom Gym Plans (${_allWorkouts.where((w) => !w.isMaster).length})',
+                  selected: _activeSourceFilter == 'Custom',
+                  rightRounded: true,
+                  onTap: () => setState(() => _activeSourceFilter = 'Custom'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Level Filter (Beginner, Intermediate, Professional / Advanced)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _FilterPill(
+                  label: 'All Levels',
                   selected: _activeFilter == 'All',
                   leftRounded: true,
                   onTap: () => setState(() => _activeFilter = 'All'),
@@ -152,7 +189,7 @@ class _WorkoutsTabState extends State<WorkoutsTab> {
                 ),
                 const SizedBox(width: 4),
                 _FilterPill(
-                  label: 'Advanced',
+                  label: 'Professional',
                   selected: _activeFilter == 'Advanced',
                   rightRounded: true,
                   onTap: () => setState(() => _activeFilter = 'Advanced'),

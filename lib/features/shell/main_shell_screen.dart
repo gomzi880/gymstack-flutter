@@ -19,9 +19,11 @@ import '../owner/add_member_tab.dart';
 import '../owner/diets_tab.dart';
 import '../owner/gym_geo_fence_screen.dart';
 import '../owner/members_tab.dart';
-import '../owner/memberships_tab.dart';
 import '../owner/overview_tab.dart';
+import '../owner/owner_attendance_screen.dart';
 import '../owner/owner_notifications_screen.dart';
+import '../owner/owner_plans_hub_tab.dart';
+import '../owner/owner_settings_tab.dart';
 import '../owner/pending_dues_screen.dart';
 import '../owner/store_tab.dart';
 import '../owner/workouts_tab.dart';
@@ -34,6 +36,7 @@ enum _OwnerTab {
   store,
   workouts,
   diets,
+  settings,
 }
 
 enum _MemberTab {
@@ -173,6 +176,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
+  void _openAttendanceScanner() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const OwnerAttendanceScreen(),
+      ),
+    );
+  }
+
   Future<void> _logout() async {
     if (!_session.isMember) {
       try {
@@ -216,13 +227,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
         case _OwnerTab.addMember:
           return 'Register Gym Member';
         case _OwnerTab.memberships:
-          return 'Membership Plans';
+          return 'Plans & Templates';
         case _OwnerTab.store:
           return 'POS Product Catalog';
         case _OwnerTab.workouts:
-          return 'Workout routine Templates';
+          return 'Workout Templates';
         case _OwnerTab.diets:
-          return 'Diet routine Templates';
+          return 'Diet Templates';
+        case _OwnerTab.settings:
+          return 'Settings';
       }
     }
   }
@@ -249,7 +262,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
         case _OwnerTab.addMember:
           return 1;
         case _OwnerTab.memberships:
+        case _OwnerTab.workouts:
+        case _OwnerTab.diets:
           return 2;
+        case _OwnerTab.settings:
+          return 3;
         default:
           return 0;
       }
@@ -320,13 +337,21 @@ class _MainShellScreenState extends State<MainShellScreen> {
             onMemberSaved: () => setState(() => _ownerTab = _OwnerTab.members),
           );
         case _OwnerTab.memberships:
-          return const MembershipsTab();
+          return const OwnerPlansHubTab(initialSectionIndex: 0);
         case _OwnerTab.store:
           return const StoreTab();
         case _OwnerTab.workouts:
           return const WorkoutsTab();
         case _OwnerTab.diets:
           return const DietsTab();
+        case _OwnerTab.settings:
+          return OwnerSettingsTab(
+            session: _session,
+            onLogoutTap: _logout,
+            onSessionUpdated: (updated) {
+              if (mounted) setState(() => _session = updated);
+            },
+          );
       }
     }
   }
@@ -387,6 +412,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
         actions: isMember
             ? null
             : [
+                IconButton(
+                  key: const Key('header_qr_scanner_btn'),
+                  tooltip: 'QR Attendance Scanner',
+                  onPressed: _openAttendanceScanner,
+                  icon: const Icon(
+                    Icons.qr_code_scanner_rounded,
+                    color: Colors.white,
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Alerts & Notifications',
                   onPressed: _openOwnerAlerts,
@@ -572,6 +606,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             ),
                           ),
                           _DrawerItem(
+                            icon: Icons.settings_outlined,
+                            label: 'Settings',
+                            selected: _ownerTab == _OwnerTab.settings,
+                            onTap: () {
+                              Navigator.pop(context);
+                              setState(() => _ownerTab = _OwnerTab.settings);
+                            },
+                          ),
+                          _DrawerItem(
                             icon: Icons.lock_outline,
                             label: 'Change Password',
                             selected: false,
@@ -707,6 +750,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             ),
                           ),
                           _DrawerItem(
+                            icon: Icons.settings_outlined,
+                            label: 'Settings',
+                            selected: _ownerTab == _OwnerTab.settings,
+                            onTap: () {
+                              Navigator.pop(context);
+                              setState(() => _ownerTab = _OwnerTab.settings);
+                            },
+                          ),
+                          _DrawerItem(
                             icon: Icons.lock_outline,
                             label: 'Change Password',
                             selected: false,
@@ -755,11 +807,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
           currentIndex: _bottomNavIndex,
           type: BottomNavigationBarType.fixed,
           backgroundColor: AppColors.primaryBlue,
-          selectedItemColor: AppColors.warningYellow,
-          unselectedItemColor: Colors.white,
-          selectedFontSize: 11,
+          selectedItemColor: AppColors.bottomNavActive,
+          unselectedItemColor: AppColors.bottomNavInactive,
+          selectedFontSize: 11.5,
           unselectedFontSize: 11,
-          iconSize: 20,
+          iconSize: 21,
           onTap: (index) {
             if (isMember) {
               switch (index) {
@@ -791,7 +843,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   setState(() => _ownerTab = _OwnerTab.memberships);
                   break;
                 case 3:
-                  _logout();
+                  setState(() => _ownerTab = _OwnerTab.settings);
                   break;
               }
             }
@@ -833,8 +885,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     label: 'Plans',
                   ),
                   BottomNavigationBarItem(
-                    icon: Icon(Icons.arrow_back),
-                    label: 'Logout',
+                    icon: Icon(Icons.settings_rounded),
+                    label: 'Settings',
                   ),
                 ],
         ),
@@ -864,10 +916,10 @@ class _DrawerItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.5),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5.5),
           child: Row(
             children: [
-              Icon(icon, color: color, size: 19),
+              Icon(icon, color: color, size: 18),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -876,7 +928,7 @@ class _DrawerItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: color,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                   ),
                 ),

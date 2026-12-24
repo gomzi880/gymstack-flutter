@@ -17,6 +17,7 @@ class DietsTab extends StatefulWidget {
 
 class _DietsTabState extends State<DietsTab> {
   List<DietPlan> _allDiets = [];
+  String _activeSourceFilter = 'All'; // All | Default | Custom
   String _activeFilter = 'All'; // All | Loss | Maintenance | Bulking
   bool _loading = true;
 
@@ -77,22 +78,28 @@ class _DietsTabState extends State<DietsTab> {
   }
 
   List<DietPlan> get _filteredDiets {
+    final sourceList = _allDiets.where((d) {
+      if (_activeSourceFilter == 'Default') return d.isMaster;
+      if (_activeSourceFilter == 'Custom') return !d.isMaster;
+      return true;
+    }).toList();
+
     switch (_activeFilter) {
       case 'Loss':
-        return _allDiets
+        return sourceList
             .where((d) => ImageUrlHelper.parseCalories(d.calorieTarget) < 2000)
             .toList();
       case 'Maintenance':
-        return _allDiets.where((d) {
+        return sourceList.where((d) {
           final cal = ImageUrlHelper.parseCalories(d.calorieTarget);
           return cal >= 2000 && cal <= 2500;
         }).toList();
       case 'Bulking':
-        return _allDiets
+        return sourceList
             .where((d) => ImageUrlHelper.parseCalories(d.calorieTarget) > 2500)
             .toList();
       default:
-        return _allDiets;
+        return sourceList;
     }
   }
 
@@ -141,12 +148,42 @@ class _DietsTabState extends State<DietsTab> {
             ),
           ),
           const SizedBox(height: 10),
+          // Default Templates vs My Custom Gym Plans filter
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 _DietFilterPill(
-                  label: 'All',
+                  label: 'All (${_allDiets.length})',
+                  selected: _activeSourceFilter == 'All',
+                  leftRounded: true,
+                  onTap: () => setState(() => _activeSourceFilter = 'All'),
+                ),
+                const SizedBox(width: 4),
+                _DietFilterPill(
+                  label:
+                      'Default Templates (${_allDiets.where((d) => d.isMaster).length})',
+                  selected: _activeSourceFilter == 'Default',
+                  onTap: () => setState(() => _activeSourceFilter = 'Default'),
+                ),
+                const SizedBox(width: 4),
+                _DietFilterPill(
+                  label:
+                      'My Custom Gym Plans (${_allDiets.where((d) => !d.isMaster).length})',
+                  selected: _activeSourceFilter == 'Custom',
+                  rightRounded: true,
+                  onTap: () => setState(() => _activeSourceFilter = 'Custom'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _DietFilterPill(
+                  label: 'All Goals',
                   selected: _activeFilter == 'All',
                   leftRounded: true,
                   onTap: () => setState(() => _activeFilter = 'All'),

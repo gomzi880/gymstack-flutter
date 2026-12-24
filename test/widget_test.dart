@@ -21,6 +21,9 @@ import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
+import 'package:gymstack_flutter/features/owner/owner_attendance_screen.dart';
+import 'package:gymstack_flutter/features/owner/owner_plans_hub_tab.dart';
+import 'package:gymstack_flutter/features/owner/owner_settings_tab.dart';
 import 'package:gymstack_flutter/features/owner/widgets/plan_management_dialogs.dart';
 import 'package:gymstack_flutter/features/owner/workouts_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
@@ -427,16 +430,13 @@ void main() {
     });
 
     testWidgets(
-      'AppBar matches dark Add Member header color and Drawer has Need Help at bottom',
+      'AppBar uses Dark Navy header, BottomNav has Settings instead of Logout with QR Scanner, and Drawer has Need Help',
       (WidgetTester tester) async {
         expect(
           AppTheme.lightTheme.appBarTheme.backgroundColor,
           AppColors.headerPrimary,
         );
-        expect(
-          AppColors.headerPrimary,
-          AppColors.welcomePrimaryContainer,
-        );
+        expect(AppColors.headerPrimary, AppColors.primaryBlue);
 
         const session = UserSession(
           authToken: 'token-123',
@@ -456,7 +456,20 @@ void main() {
         await tester.pump();
 
         final appBar = tester.widget<AppBar>(find.byType(AppBar));
-        expect(appBar.backgroundColor, AppColors.welcomePrimaryContainer);
+        expect(appBar.backgroundColor, AppColors.primaryBlue);
+        expect(find.byKey(const Key('header_qr_scanner_btn')), findsOneWidget);
+
+        // Bottom Navigation Bar replaces Logout with Settings for gym owners
+        final bottomNav = find.byType(BottomNavigationBar);
+        expect(bottomNav, findsOneWidget);
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Settings')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Logout')),
+          findsNothing,
+        );
 
         // Open drawer and verify "Need Help?" is present inside the Drawer at the bottom
         await tester.tap(find.byIcon(Icons.menu));
@@ -472,8 +485,11 @@ void main() {
     );
 
     testWidgets(
-      'OverviewTab shows blinking alert counter without inline list and shows Need Help after Account Security',
+      'OverviewTab shows license pill, Indian currency KPIs, 2x2 Quick Actions, Expiring Soon, and moves Security/Help off dashboard',
       (WidgetTester tester) async {
+        expect(AppDateUtils.formatINR(7000, decimals: 0), '₹7,000');
+        expect(AppDateUtils.formatINR(6200, decimals: 0), '₹6,200');
+
         const session = UserSession(
           authToken: 'token-123',
           userName: 'Gautam',
@@ -500,18 +516,22 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 450));
 
+        expect(find.byKey(const Key('dashboard_license_pill')), findsOneWidget);
+        expect(find.byKey(const Key('pending_dues_kpi_card')), findsOneWidget);
+        expect(find.text('Collect Dues →'), findsOneWidget);
         expect(find.text('0 UNREAD ALERTS'), findsOneWidget);
         expect(find.text('Alert List →'), findsOneWidget);
         expect(find.text('Gym Subscription'), findsOneWidget);
         expect(find.text('Validity Remaining'), findsOneWidget);
         expect(find.text('Days Left'), findsOneWidget);
+        expect(find.text('Mark Attendance'), findsOneWidget);
+        expect(find.text('Add Payment'), findsOneWidget);
+        expect(find.text('EXPIRING SOON (NEXT 7 DAYS)'), findsOneWidget);
+        expect(find.text('Add More Plans →'), findsOneWidget);
+        // Moved off home dashboard into Settings tab / Drawer
         expect(find.text('Gym Geo-Fence Location Settings'), findsNothing);
-        expect(find.text('Account Security'), findsOneWidget);
-        expect(find.text('Need Help?'), findsOneWidget);
-        expect(
-          find.text('Contact Customer Service (support@gymstack.in)'),
-          findsOneWidget,
-        );
+        expect(find.text('Account Security'), findsNothing);
+        expect(find.text('Need Help?'), findsNothing);
       },
     );
 
@@ -730,7 +750,7 @@ void main() {
     });
 
     testWidgets(
-      'WorkoutsTab and DietsTab render Add New Plan buttons and master template copy-on-edit notices',
+      'WorkoutsTab and DietsTab render Default Templates vs My Custom Gym Plans filters and Add New Plan buttons',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(375, 667);
         tester.view.devicePixelRatio = 1.0;
@@ -744,6 +764,9 @@ void main() {
           ),
         );
         await tester.pump();
+        expect(find.textContaining('Default Templates'), findsOneWidget);
+        expect(find.textContaining('My Custom Gym Plans'), findsOneWidget);
+        expect(find.text('Professional'), findsOneWidget);
         expect(find.text('Add New Workout Plan'), findsOneWidget);
 
         await tester.tap(find.text('Add New Workout Plan'));
@@ -761,7 +784,7 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
 
-        // DietsTab Add New Diet Plan
+        // DietsTab Add New Diet Plan + Default vs Custom Filters
         await tester.pumpWidget(
           MaterialApp(
             key: const ValueKey('diets_tab_test'),
@@ -771,6 +794,8 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('Default Templates'), findsOneWidget);
+        expect(find.textContaining('My Custom Gym Plans'), findsOneWidget);
         expect(find.text('Add New Diet Plan'), findsOneWidget);
 
         await tester.tap(find.text('Add New Diet Plan'));
@@ -813,6 +838,75 @@ void main() {
           find.textContaining('creates your own custom copy for your gym'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'OwnerPlansHubTab, OwnerSettingsTab, and OwnerAttendanceScreen render cleanly',
+      (WidgetTester tester) async {
+        const session = UserSession(
+          authToken: 'token-123',
+          userName: 'Gautam Gupta',
+          userRole: 'owner',
+          gymName: 'Technets',
+          memberId: 0,
+          loginIdentifier: 'owner@technets.in',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: OwnerPlansHubTab()),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Memberships'), findsOneWidget);
+        expect(find.text('Workouts'), findsOneWidget);
+        expect(find.text('Diets'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('settings_tab_test'),
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: OwnerSettingsTab(
+                session: session,
+                onLogoutTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.dragUntilVisible(
+          find.text('Account Security'),
+          find.byType(ListView),
+          const Offset(0, -150),
+        );
+        expect(find.text('Account Security'), findsOneWidget);
+        await tester.dragUntilVisible(
+          find.text('Need Help?'),
+          find.byType(ListView),
+          const Offset(0, -150),
+        );
+        expect(find.text('Need Help?'), findsOneWidget);
+        await tester.dragUntilVisible(
+          find.text('Logout from Gym Owner Account'),
+          find.byType(ListView),
+          const Offset(0, -150),
+        );
+        expect(find.text('Logout from Gym Owner Account'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('attendance_screen_test'),
+            theme: AppTheme.lightTheme,
+            home: const OwnerAttendanceScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('QR & Desk Attendance'), findsOneWidget);
+        expect(find.text('Verify QR & Check In'), findsOneWidget);
       },
     );
   });

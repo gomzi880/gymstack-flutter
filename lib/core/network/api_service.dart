@@ -227,6 +227,70 @@ class ApiService {
     return SimpleResponse.fromJson(res.data as Map<String, dynamic>);
   }
 
+  Future<SimpleResponse> collectBalance(
+    int memberId, {
+    required double amount,
+    String paymentMode = 'Cash',
+  }) async {
+    final res = await _dio.post(
+      'members/$memberId/collect-balance',
+      data: {
+        'amount': amount,
+        'payment_mode': paymentMode,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<SimpleResponse> verifyQrCheckIn(String payload) async {
+    final res = await _dio.post(
+      'checkins/verify-qr',
+      data: {'payload': payload},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<SimpleResponse> markMemberAttendance(int memberId) async {
+    final res = await _dio.post(
+      'checkins',
+      data: {
+        'member_id': memberId,
+        'status': 'Allowed',
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<List<Map<String, dynamic>>> getTodayCheckIns() async {
+    final res = await _dio.get('checkins');
+    final list = res.data as List;
+    return list.whereType<Map<String, dynamic>>().toList();
+  }
+
   Future<List<Member>> getUpcomingDues() async {
     final res = await _dio.get('members-expiring');
     final list = res.data as List;

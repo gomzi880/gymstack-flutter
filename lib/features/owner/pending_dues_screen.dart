@@ -5,7 +5,9 @@ import '../../core/network/api_service.dart';
 import '../../core/services/local_notification_service.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/image_url_helper.dart';
+import '../../core/utils/whatsapp_helper.dart';
 import '../../data/models/models.dart';
+import '../shared/widgets/status_alert_dialog.dart';
 import 'member_details_screen.dart';
 
 /// Exact Flutter replica of `PendingDuesActivity.kt`, `activity_pending_dues.xml`,
@@ -127,6 +129,133 @@ class _PendingDuesScreenState extends State<PendingDuesScreen> {
     }
   }
 
+  Future<void> _sendUpiReminder(Member member) async {
+    final amt = member.dueAmount ?? 0.0;
+    final formattedAmt = AppDateUtils.formatINR(amt, decimals: 0);
+    final phone = member.mobile ?? member.phone;
+
+    // 1. Trigger in-app & push reminder
+    try {
+      await ApiService.instance.sendAlert(member.id, {
+        'title': 'Membership Fee Due ($formattedAmt)',
+        'message':
+            'Hi ${member.name}, your pending gym fee is $formattedAmt. Pay via UPI / GPay / Paytm or at the gym reception.',
+      });
+    } catch (_) {
+      await _triggerReminder(member);
+    }
+
+    // 2. Also launch 1-tap WhatsApp UPI/GPay/Paytm payment reminder if phone exists
+    if (phone != null && WhatsAppHelper.normalizePhone(phone) != null) {
+      final msg =
+          'Hi ${member.name}, your pending gym membership balance is $formattedAmt. You can pay via UPI / GPay / Paytm or Cash at the reception. Thank you!';
+      if (!mounted) return;
+      final launched = await WhatsAppHelper.sendMessage(
+        phone: phone,
+        message: msg,
+      );
+      if (launched) return;
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('UPI / GPay / Paytm reminder sent to ${member.name}!'),
+        backgroundColor: AppColors.successGreen,
+      ),
+    );
+  }
+
+  Future<void> _markCashPaid(Member member) async {
+    final amt = member.dueAmount ?? 0.0;
+    if (amt <= 0) return;
+
+    final formattedAmt = AppDateUtils.formatINR(amt, decimals: 0);
+    String selectedMode = 'Cash';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: const Text(
+            'Collect Pending Due',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mark $formattedAmt as paid for ${member.name}?',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedMode,
+                decoration: const InputDecoration(labelText: 'Payment Mode'),
+                items: const [
+                  DropdownMenuItem(value: 'Cash', child: Text('Cash')),
+                  DropdownMenuItem(
+                    value: 'UPI / GPay / Paytm',
+                    child: Text('UPI / GPay / Paytm'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) setDialogState(() => selectedMode = val);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.successGreen,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(96, 40),
+              ),
+              child: const Text('Confirm Paid'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      final res = await ApiService.instance.collectBalance(
+        member.id,
+        amount: amt,
+        paymentMode: selectedMode,
+      );
+      if (!mounted) return;
+      await showStatusAlertDialog(
+        context,
+        title: res.success ? 'Payment Recorded' : 'Collection Failed',
+        message: res.success
+            ? '$formattedAmt ($selectedMode) recorded for ${member.name}.'
+            : (res.message ?? 'Could not record payment.'),
+        isSuccess: res.success,
+      );
+      _loadDuesData();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      await showStatusAlertDialog(
+        context,
+        title: 'Collection Error',
+        message: ApiService.extractError(e),
+        isSuccess: false,
+      );
+    }
+  }
+
   String _overdueLabel(String? dateStr) {
     if (dateStr == null || dateStr.trim().isEmpty) return 'No Due Date';
     final diff = AppDateUtils.daysUntil(dateStr);
@@ -220,9 +349,9 @@ class _PendingDuesScreenState extends State<PendingDuesScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              AppDateUtils.formatINR(totalSum),
+                              AppDateUtils.formatINR(totalSum, decimals: 0),
                               style: const TextStyle(
-                                color: AppColors.warningYellow,
+                                color: AppColors.bottomNavActive,
                                 fontSize: 32,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -424,9 +553,12 @@ class _PendingDuesScreenState extends State<PendingDuesScreen> {
                                             CrossAxisAlignment.end,
                                         children: [
                                           Text(
-                                            '₹${amt.toStringAsFixed(2)}',
+                                            AppDateUtils.formatINR(
+                                              amt,
+                                              decimals: 0,
+                                            ),
                                             style: const TextStyle(
-                                              color: AppColors.warningYellow,
+                                              color: AppColors.errorRed,
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -454,80 +586,108 @@ class _PendingDuesScreenState extends State<PendingDuesScreen> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        flex: 10,
                                         child: SizedBox(
-                                          height: 40,
-                                          child: OutlinedButton(
-                                            onPressed: () async {
-                                              final tabKey =
-                                                  await Navigator.of(context)
-                                                      .push<String>(
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      MemberDetailsScreen(
-                                                    memberId: m.id,
-                                                  ),
-                                                ),
-                                              );
-                                              if (tabKey != null && mounted) {
-                                                Navigator.of(context)
-                                                    .pop(tabKey);
-                                              }
-                                            },
+                                          height: 38,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () =>
+                                                _sendUpiReminder(m),
+                                            icon: const Icon(
+                                              Icons.qr_code_2_rounded,
+                                              size: 14,
+                                            ),
+                                            label: const Text(
+                                              'UPI / GPay Remind',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                             style: OutlinedButton.styleFrom(
                                               foregroundColor:
                                                   AppColors.primaryBlue,
                                               side: const BorderSide(
                                                 color: AppColors.primaryBlue,
                                               ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                              ),
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                            ),
-                                            child: const Text(
-                                              'VIEW PROFILE',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
+                                                    BorderRadius.circular(8),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
+                                      const SizedBox(width: 8),
                                       Expanded(
-                                        flex: 12,
                                         child: SizedBox(
-                                          height: 40,
+                                          height: 38,
                                           child: ElevatedButton.icon(
-                                            onPressed: () =>
-                                                _triggerReminder(m),
+                                            onPressed: () => _markCashPaid(m),
                                             icon: const Icon(
-                                              Icons.info_outline,
+                                              Icons.payments_outlined,
                                               size: 14,
                                             ),
                                             label: const Text(
-                                              'SEND REMINDER',
+                                              'Mark Cash Paid',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 11,
+                                                fontSize: 10.5,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor:
-                                                  AppColors.warningYellow,
+                                                  AppColors.successGreen,
                                               foregroundColor: Colors.white,
                                               elevation: 0,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                              ),
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(6),
+                                                    BorderRadius.circular(8),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 34,
+                                    child: TextButton(
+                                      onPressed: () async {
+                                        final tabKey =
+                                            await Navigator.of(context)
+                                                .push<String>(
+                                          MaterialPageRoute(
+                                            builder: (_) => MemberDetailsScreen(
+                                              memberId: m.id,
+                                            ),
+                                          ),
+                                        );
+                                        if (tabKey != null && mounted) {
+                                          Navigator.of(context).pop(tabKey);
+                                        }
+                                      },
+                                      child: const Text(
+                                        'View Member Profile →',
+                                        style: TextStyle(
+                                          color: AppColors.primaryBlue,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
