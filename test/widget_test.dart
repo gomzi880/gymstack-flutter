@@ -104,7 +104,7 @@ void main() {
   });
 
   group('Widget Parity Tests', () {
-    testWidgets('WelcomeScreen role toggle and member alert dialog work',
+    testWidgets('WelcomeScreen switches role hero images cleanly and shows member dialog',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -113,15 +113,23 @@ void main() {
         ),
       );
 
-      expect(find.text('CHOOSE YOUR VANTAGE POINT'), findsOneWidget);
+      expect(find.text('CHOOSE YOUR ACCOUNT TYPE'), findsOneWidget);
       expect(find.text('Gym Owner'), findsOneWidget);
       expect(find.text('Gym Member'), findsOneWidget);
+      expect(find.text('Live Gym Analytics'), findsOneWidget);
+      expect(find.text('Register Your Gym'), findsOneWidget);
+      expect(find.text('Login to Your Account'), findsOneWidget);
+      expect(find.byKey(const ValueKey('owner')), findsOneWidget);
 
       await tester.tap(find.text('Gym Member'));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Register Your Gym'));
-      await tester.tap(find.text('Register Your Gym'));
+      expect(find.byKey(const ValueKey('member')), findsOneWidget);
+      expect(find.text('Your Fitness Portal'), findsOneWidget);
+      expect(find.text('Gym Member Info'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Gym Member Info'));
+      await tester.tap(find.text('Gym Member Info'));
       await tester.pumpAndSettle();
 
       expect(find.text('Gym Member Account'), findsOneWidget);
@@ -129,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('LoginScreen validates empty credentials and shows member hint',
+    testWidgets('LoginScreen validates empty credentials and shows role-specific background',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -138,6 +146,8 @@ void main() {
         ),
       );
 
+      expect(find.byKey(const ValueKey('login_bg_member')), findsOneWidget);
+      expect(find.text('MEMBER PORTAL'), findsOneWidget);
       expect(find.text('Gym Member Login'), findsOneWidget);
       expect(find.text('Member ID or Phone'), findsOneWidget);
 
@@ -146,6 +156,19 @@ void main() {
 
       expect(find.text('Field cannot be empty'), findsOneWidget);
       expect(find.text('Password cannot be empty'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('owner_login_screen_test'),
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(
+            role: 'owner',
+            title: 'Gym Owner / Admin Login',
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('login_bg_owner')), findsOneWidget);
+      expect(find.text('GYM OWNER PORTAL'), findsOneWidget);
     });
 
     test('SimpleResponse and GymDetails parse geo-fence fields correctly', () {

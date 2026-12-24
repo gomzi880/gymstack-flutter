@@ -128,60 +128,129 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isMember = widget.role == 'member';
+    final bgAsset = isMember
+        ? 'assets/images/welcome_member_hero.png'
+        : 'assets/images/welcome_owner_hero.png';
+
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () => Navigator.of(context).pop(),
-                borderRadius: BorderRadius.circular(16),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.arrow_back,
-                    size: 28,
-                    color: AppColors.textMain,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Role-perspective background photography (Member vs Gym Owner)
+          Image.asset(
+            bgAsset,
+            key: ValueKey('login_bg_${widget.role}'),
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+          ),
+          // Soft translucent gradient so header & form card remain crisp and legible
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xBFF6F8FC),
+                  Color(0xE8F6F8FC),
+                  Color(0xFAF6F8FC),
+                ],
+                stops: [0.0, 0.42, 1.0],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Material(
+                        color: const Color(0xE6FFFFFF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: AppColors.borderLight),
+                        ),
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).pop(),
+                          borderRadius: BorderRadius.circular(12),
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              size: 22,
+                              color: AppColors.textMain,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isMember
+                              ? AppColors.successSoftBg
+                              : const Color(0xFFFCF6EC),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: isMember
+                                ? AppColors.successSoftBorder
+                                : const Color(0xFFFDE68A),
+                          ),
+                        ),
+                        child: Text(
+                          isMember ? 'MEMBER PORTAL' : 'GYM OWNER PORTAL',
+                          style: TextStyle(
+                            color: isMember
+                                ? AppColors.successGreen
+                                : AppColors.warningYellow,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                widget.title,
-                style: const TextStyle(
-                  color: AppColors.textMain,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Enter your credentials to continue',
-                style: TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: 32),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.borderLight),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
+                  const SizedBox(height: 22),
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      color: AppColors.textMain,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Enter your credentials to continue',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF5FFFFFF),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.borderLight),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x14000000),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
                 child: Column(
                   children: [
                     TextField(
@@ -270,6 +339,8 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
+      ),
+        ],
       ),
     );
   }
