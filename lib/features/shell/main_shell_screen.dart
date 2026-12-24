@@ -519,7 +519,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 15,
+                                fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -529,7 +529,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Color(0xCCFFFFFF),
-                                fontSize: 12,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -542,7 +542,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.warningYellow,
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -597,12 +597,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           ),
                           const Divider(color: Color(0x20FFFFFF), height: 8),
                           const Padding(
-                            padding: EdgeInsets.fromLTRB(14, 4, 14, 2),
+                            padding: EdgeInsets.fromLTRB(14, 6, 14, 3),
                             child: Text(
                               'Account Actions',
                               style: TextStyle(
                                 color: Color(0x99FFFFFF),
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -741,12 +741,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           ),
                           const Divider(color: Color(0x20FFFFFF), height: 8),
                           const Padding(
-                            padding: EdgeInsets.fromLTRB(14, 4, 14, 2),
+                            padding: EdgeInsets.fromLTRB(14, 6, 14, 3),
                             child: Text(
                               'Account Actions',
                               style: TextStyle(
                                 color: Color(0x99FFFFFF),
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -918,11 +918,11 @@ class _DrawerItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5.5),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.5),
           child: Row(
             children: [
-              Icon(icon, color: color, size: 18),
-              const SizedBox(width: 12),
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 13),
               Expanded(
                 child: Text(
                   label,
@@ -930,7 +930,7 @@ class _DrawerItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: color,
-                    fontSize: 12.5,
+                    fontSize: 15,
                     fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                   ),
                 ),
