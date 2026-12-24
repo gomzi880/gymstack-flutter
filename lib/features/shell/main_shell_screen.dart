@@ -281,6 +281,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _ownerTab = _OwnerTab.members;
       } else if (tabKey == 'plans') {
         _ownerTab = _OwnerTab.memberships;
+      } else if (tabKey == 'settings') {
+        _ownerTab = _OwnerTab.settings;
       }
     });
   }

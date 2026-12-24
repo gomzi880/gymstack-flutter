@@ -1,7 +1,65 @@
 import 'dart:convert';
 
+class WorkoutSplitExercise {
+  final String name;
+  final String sets;
+  final String reps;
+
+  const WorkoutSplitExercise({
+    required this.name,
+    required this.sets,
+    required this.reps,
+  });
+}
+
+class WorkoutSplitDay {
+  final String dayName;
+  final List<WorkoutSplitExercise> exercises;
+
+  const WorkoutSplitDay({
+    required this.dayName,
+    required this.exercises,
+  });
+}
+
 class HtmlUtils {
   HtmlUtils._();
+
+  /// Parses structured JSON workout splits created in the Workout Builder.
+  static List<WorkoutSplitDay> parseWorkoutSplits(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith('[')) return const [];
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! List) return const [];
+      final days = <WorkoutSplitDay>[];
+      for (final day in decoded) {
+        if (day is Map) {
+          final dayName = day['dayName']?.toString() ?? 'Workout Day';
+          final rawExercises = day['exercises'];
+          final exercises = <WorkoutSplitExercise>[];
+          if (rawExercises is List) {
+            for (final ex in rawExercises) {
+              if (ex is Map) {
+                exercises.add(
+                  WorkoutSplitExercise(
+                    name: ex['name']?.toString() ?? '',
+                    sets: ex['sets']?.toString() ?? '-',
+                    reps: ex['reps']?.toString() ?? '-',
+                  ),
+                );
+              }
+            }
+          }
+          days.add(WorkoutSplitDay(dayName: dayName, exercises: exercises));
+        }
+      }
+      return days;
+    } catch (_) {
+      return const [];
+    }
+  }
 
   /// Converts HTML or structured JSON workout split arrays into clean readable text.
   static String formatPlanContent(String? raw, {String fallback = ''}) {

@@ -352,21 +352,21 @@ class _OverviewTabState extends State<OverviewTab>
                 Expanded(
                   child: _MetricCard(
                     title: 'Total Members',
-                    badgeText: '+4% vs mo',
-                    badgeColor: AppColors.successGreen,
                     value: '$totalMembers',
                     valueSize: 26,
+                    inlineGrowthPill: '+4% vs last mo',
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _MetricCard(
                     title: 'Active Today',
-                    badgeText: 'Active Now',
-                    badgeColor: AppColors.welcomePrimary,
                     value: '$activeMembers',
                     valueSize: 26,
-                    showProgress: true,
+                    showActiveNowIndicator: true,
+                    activeRatio: totalMembers > 0
+                        ? (activeMembers / totalMembers).clamp(0.15, 1.0)
+                        : 0.72,
                   ),
                 ),
               ],
@@ -1208,23 +1208,23 @@ class _OverviewTabState extends State<OverviewTab>
 
 class _MetricCard extends StatelessWidget {
   final String title;
-  final String? badgeText;
-  final Color? badgeColor;
   final String value;
   final Color valueColor;
   final double valueSize;
-  final bool showProgress;
+  final String? inlineGrowthPill;
+  final bool showActiveNowIndicator;
+  final double activeRatio;
   final IconData? trailingIcon;
   final String? actionPillText;
 
   const _MetricCard({
     required this.title,
-    this.badgeText,
-    this.badgeColor,
     required this.value,
     this.valueColor = AppColors.welcomeTextMain,
     this.valueSize = 24,
-    this.showProgress = false,
+    this.inlineGrowthPill,
+    this.showActiveNowIndicator = false,
+    this.activeRatio = 0.72,
     this.trailingIcon,
     this.actionPillText,
   });
@@ -1233,50 +1233,34 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.welcomeSurfaceLowest,
-      elevation: 2,
-      borderRadius: BorderRadius.circular(14),
+      elevation: 1.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.borderLight, width: 0.7),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.welcomeTextMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.successSoftBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      badgeText!,
-                      style: TextStyle(
-                        color: badgeColor ?? AppColors.successGreen,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.welcomeTextMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             const SizedBox(height: 8),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: showActiveNowIndicator
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.center,
               children: [
-                Expanded(
+                Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -1291,6 +1275,77 @@ class _MetricCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (inlineGrowthPill != null) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    flex: 3,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successSoftBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          inlineGrowthPill!,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: AppColors.successGreen,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (showActiveNowIndicator) ...[
+                  const SizedBox(width: 6),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 3.5,
+                            backgroundColor: AppColors.successGreen,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Active Now',
+                            style: TextStyle(
+                              color: AppColors.welcomeTextMuted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        width: 68,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: activeRatio,
+                            minHeight: 5.5,
+                            backgroundColor: const Color(0xFFE5E7EB),
+                            valueColor: const AlwaysStoppedAnimation(
+                              AppColors.successGreen,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (trailingIcon != null) ...[
                   const SizedBox(width: 4),
                   Icon(
@@ -1302,6 +1357,7 @@ class _MetricCard extends StatelessWidget {
                 if (actionPillText != null) ...[
                   const SizedBox(width: 4),
                   Flexible(
+                    flex: 2,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -1326,20 +1382,6 @@ class _MetricCard extends StatelessWidget {
                 ],
               ],
             ),
-            if (showProgress) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: const LinearProgressIndicator(
-                  value: 0.65,
-                  minHeight: 4,
-                  backgroundColor: AppColors.successSoftBg,
-                  valueColor: AlwaysStoppedAnimation(
-                    AppColors.successGreen,
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

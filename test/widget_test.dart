@@ -20,6 +20,7 @@ import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart'
 import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
+import 'package:gymstack_flutter/features/owner/member_details_screen.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
 import 'package:gymstack_flutter/features/owner/owner_attendance_screen.dart';
 import 'package:gymstack_flutter/features/owner/owner_plans_hub_tab.dart';
@@ -517,6 +518,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 450));
 
         expect(find.byKey(const Key('dashboard_license_pill')), findsOneWidget);
+        expect(find.text('+4% vs last mo'), findsOneWidget);
+        expect(find.text('Active Now'), findsOneWidget);
         expect(find.byKey(const Key('pending_dues_kpi_card')), findsOneWidget);
         expect(find.text('Collect Dues →'), findsOneWidget);
         expect(find.text('0 UNREAD ALERTS'), findsOneWidget);
@@ -907,6 +910,120 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('QR & Desk Attendance'), findsOneWidget);
         expect(find.text('Verify QR & Check In'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MemberDetailsScreen renders Member Profile 360 sections with sparkline, quick stats, billing, attendance strip, and Settings nav',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final todayStr = AppDateUtils.todayYYYYMMDD();
+        final richMember = Member.fromJson({
+          'id': 2,
+          'member_id': 'GS-2',
+          'name': 'Ramesh Gupta',
+          'email': 'ramesh@gmail.com',
+          'mobile': '7400566414',
+          'gender': 'Male',
+          'group': 'Morning Batch',
+          'dob': '2006-12-04',
+          'created_at': '2026-03-15T10:00:00Z',
+          'status': 'Active',
+          'MembershipName': 'Super Master Premium',
+          'date': '2027-06-05',
+          'balance_amount': 5500,
+          'invoices': [
+            {
+              'id': 11,
+              'date': '2026-12-07',
+              'amount': 11500,
+              'paid_amount': 6000,
+              'balance': 5500,
+              'status': 'Partial',
+            },
+          ],
+          'member_memberships': [
+            {
+              'id': 5,
+              'start_date': '2026-03-15',
+              'end_date': '2027-03-15',
+              'total_amount': 11500,
+              'paid_amount': 6000,
+              'balance_amount': 5500,
+              'status': 'Active',
+              'membership': {'id': 1, 'name': 'Super Master Premium', 'duration': 12},
+            },
+          ],
+          'check_ins': [
+            {'id': 1, 'check_in_time': '${todayStr}T07:30:00Z', 'status': 'Allowed'},
+          ],
+          'body_measurements': [
+            {'id': 2, 'member_id': 2, 'metric': 'Weight', 'value': '55.0', 'unit': 'kg', 'date': '2026-12-07'},
+            {'id': 1, 'member_id': 2, 'metric': 'Weight', 'value': '57.5', 'unit': 'kg', 'date': '2026-11-01'},
+            {'id': 3, 'member_id': 2, 'metric': 'Waist', 'value': '34.0', 'unit': 'Inch', 'date': '2026-12-07'},
+            {'id': 4, 'member_id': 2, 'metric': 'Hip', 'value': '52.0', 'unit': 'Inch', 'date': '2026-12-07'},
+            {'id': 5, 'member_id': 2, 'metric': 'Body Fat', 'value': '18.4', 'unit': '%', 'date': '2026-12-07'},
+          ],
+          'workout_plan': {
+            'id': 4,
+            'name': 'Athletic Performance & Power',
+            'level': 'Advanced',
+            'duration': '60 mins',
+            'exercises': 'Squats 4x8',
+          },
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MemberDetailsScreen(memberId: 2, initialMember: richMember),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.text('Member Profile 360°'), findsOneWidget);
+        expect(find.byKey(const Key('profile_header_call_btn')), findsOneWidget);
+        expect(find.byKey(const Key('profile_header_whatsapp_btn')), findsOneWidget);
+        expect(find.text('Ramesh Gupta'), findsOneWidget);
+        expect(find.text('ACTIVE'), findsOneWidget);
+        expect(find.text('Call Member'), findsOneWidget);
+        expect(find.text('WhatsApp Reminder'), findsOneWidget);
+        expect(find.text('Message'), findsOneWidget);
+        expect(find.text('Attendance'), findsOneWidget);
+        expect(find.text('Streak'), findsOneWidget);
+        expect(find.text('Days Left'), findsOneWidget);
+        expect(find.text('Pending'), findsOneWidget);
+        expect(find.text('MEMBERSHIP & BILLING'), findsOneWidget);
+        expect(find.text('Collect Payment'), findsOneWidget);
+        expect(find.text('ATTENDANCE TRACKER'), findsOneWidget);
+        expect(find.text('ACTIVE PROTOCOLS'), findsOneWidget);
+        expect(find.text('+ Assign Diet Plan'), findsOneWidget);
+        expect(find.text('BODY MEASUREMENTS & PROGRESS'), findsOneWidget);
+        expect(find.text('-2.5 kg vs base'), findsOneWidget);
+
+        await tester.dragUntilVisible(
+          find.text('MEMBER MANAGEMENT ACTIONS'),
+          find.byType(SingleChildScrollView),
+          const Offset(0, -250),
+        );
+        expect(find.text('RENEW MEMBERSHIP'), findsOneWidget);
+        expect(find.text('Record Payment'), findsOneWidget);
+        expect(find.text('Attendance Log'), findsOneWidget);
+
+        final bottomNav = find.byType(BottomNavigationBar);
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Settings')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Logout')),
+          findsNothing,
+        );
       },
     );
   });

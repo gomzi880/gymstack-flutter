@@ -291,6 +291,18 @@ class ApiService {
     return list.whereType<Map<String, dynamic>>().toList();
   }
 
+  Future<List<MemberCheckInRecord>> getMemberCheckIns(int memberId) async {
+    final res = await _dio.get(
+      'checkins',
+      queryParameters: {'member_id': memberId},
+    );
+    final list = res.data as List;
+    return list
+        .whereType<Map>()
+        .map((e) => MemberCheckInRecord.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   Future<List<Member>> getUpcomingDues() async {
     final res = await _dio.get('members-expiring');
     final list = res.data as List;

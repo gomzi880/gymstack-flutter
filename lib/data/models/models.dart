@@ -138,6 +138,66 @@ class Invoice {
   }
 }
 
+class MemberMembershipRecord {
+  final int id;
+  final String? startDate;
+  final String? endDate;
+  final double totalAmount;
+  final double paidAmount;
+  final double balanceAmount;
+  final String? status;
+  final String? planName;
+  final int durationMonths;
+
+  MemberMembershipRecord({
+    this.id = 0,
+    this.startDate,
+    this.endDate,
+    this.totalAmount = 0.0,
+    this.paidAmount = 0.0,
+    this.balanceAmount = 0.0,
+    this.status,
+    this.planName,
+    this.durationMonths = 1,
+  });
+
+  factory MemberMembershipRecord.fromJson(Map<String, dynamic> json) {
+    final pkg = json['membership'];
+    return MemberMembershipRecord(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      startDate: json['start_date']?.toString(),
+      endDate: json['end_date']?.toString(),
+      totalAmount: _toDouble(json['total_amount']),
+      paidAmount: _toDouble(json['paid_amount']),
+      balanceAmount: _toDouble(json['balance_amount']),
+      status: json['status']?.toString(),
+      planName: pkg is Map ? pkg['name']?.toString() : null,
+      durationMonths:
+          pkg is Map ? ((pkg['duration'] as num?)?.toInt() ?? 1) : 1,
+    );
+  }
+}
+
+class MemberCheckInRecord {
+  final int id;
+  final String? checkInTime;
+  final String status;
+
+  MemberCheckInRecord({
+    this.id = 0,
+    this.checkInTime,
+    this.status = 'Allowed',
+  });
+
+  factory MemberCheckInRecord.fromJson(Map<String, dynamic> json) {
+    return MemberCheckInRecord(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      checkInTime: json['check_in_time']?.toString(),
+      status: json['status']?.toString() ?? 'Allowed',
+    );
+  }
+}
+
 class Member {
   final int id;
   final String? memberId;
@@ -150,12 +210,15 @@ class Member {
   final String? bloodGroup;
   final String? address;
   final String? dob;
+  final String? createdAt;
   final String? status;
   final String? membershipName;
   final String? membershipEndDate;
   final double? dueAmount;
   final String? imagePath;
   final List<Invoice>? invoices;
+  final List<MemberMembershipRecord>? memberMemberships;
+  final List<MemberCheckInRecord>? checkIns;
   final List<BodyMeasurement>? bodyMeasurements;
   final WorkoutPlan? workoutPlan;
   final DietPlan? dietPlan;
@@ -172,18 +235,25 @@ class Member {
     this.bloodGroup,
     this.address,
     this.dob,
+    this.createdAt,
     this.status = 'Active',
     this.membershipName,
     this.membershipEndDate,
     this.dueAmount = 0.0,
     this.imagePath,
     this.invoices,
+    this.memberMemberships,
+    this.checkIns,
     this.bodyMeasurements,
     this.workoutPlan,
     this.dietPlan,
   });
 
   factory Member.fromJson(Map<String, dynamic> json) {
+    final rawMemberships = (json['member_memberships'] as List?) ??
+        (json['memberMemberships'] as List?);
+    final rawCheckIns =
+        (json['check_ins'] as List?) ?? (json['checkIns'] as List?);
     return Member(
       id: _toIntOrNull(json['id']) ?? 0,
       memberId: json['member_id']?.toString(),
@@ -196,6 +266,7 @@ class Member {
       bloodGroup: json['blood_group']?.toString(),
       address: json['address']?.toString(),
       dob: json['dob']?.toString(),
+      createdAt: json['created_at']?.toString(),
       status: json['status']?.toString() ?? 'Active',
       membershipName: json['MembershipName']?.toString(),
       membershipEndDate: json['date']?.toString(),
@@ -206,6 +277,16 @@ class Member {
       invoices: (json['invoices'] as List?)
           ?.whereType<Map<String, dynamic>>()
           .map(Invoice.fromJson)
+          .toList(),
+      memberMemberships: rawMemberships
+          ?.whereType<Map>()
+          .map((e) => MemberMembershipRecord.fromJson(
+              Map<String, dynamic>.from(e)))
+          .toList(),
+      checkIns: rawCheckIns
+          ?.whereType<Map>()
+          .map((e) =>
+              MemberCheckInRecord.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       bodyMeasurements: (json['body_measurements'] as List?)
           ?.whereType<Map<String, dynamic>>()
