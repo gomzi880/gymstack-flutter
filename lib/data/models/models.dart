@@ -384,6 +384,8 @@ class DashboardStatsResponse {
 
 class MembershipPlan {
   final int id;
+  final int? gymId;
+  final bool isMaster;
   final String name;
   final double price;
   final int durationMonths;
@@ -391,15 +393,27 @@ class MembershipPlan {
 
   MembershipPlan({
     this.id = 0,
+    this.gymId,
+    this.isMaster = false,
     this.name = '',
     this.price = 0.0,
     this.durationMonths = 1,
     this.description,
   });
 
+  bool get isMasterPlan => isMaster || gymId == null;
+
   factory MembershipPlan.fromJson(Map<String, dynamic> json) {
+    final parsedGymId = _toIntOrNull(json['gym_id']);
+    final rawMaster = json['is_master'];
+    final masterFlag = rawMaster == true ||
+        rawMaster == 1 ||
+        rawMaster == '1' ||
+        parsedGymId == null;
     return MembershipPlan(
       id: (json['id'] as num?)?.toInt() ?? 0,
+      gymId: parsedGymId,
+      isMaster: masterFlag,
       name: json['name']?.toString() ?? '',
       price: _toDouble(json['price']),
       durationMonths: (json['duration'] as num?)?.toInt() ?? 1,
@@ -409,6 +423,8 @@ class MembershipPlan {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (gymId != null) 'gym_id': gymId,
+        'is_master': isMaster,
         'name': name,
         'price': price,
         'duration': durationMonths,

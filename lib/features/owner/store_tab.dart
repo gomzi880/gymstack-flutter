@@ -597,7 +597,12 @@ class _ProductEditorScreenState extends State<ProductEditorScreen> {
       ),
     );
     if (source == null) return;
-    final picked = await _picker.pickImage(source: source, imageQuality: 85);
+    final picked = await _picker.pickImage(
+      source: source,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 80,
+    );
     if (picked != null && mounted) {
       setState(() => _pickedImagePath = picked.path);
     }

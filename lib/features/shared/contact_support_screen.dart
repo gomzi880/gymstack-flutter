@@ -44,8 +44,10 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
   Future<void> _loadSupportConfig() async {
     final cfg = await ApiService.instance.getSupportConfig();
     if (!mounted) return;
-    final num = cfg['whatsapp'];
-    if (num != null && num.isNotEmpty) {
+    final num = cfg['whatsapp']?.trim();
+    if (num != null &&
+        num.isNotEmpty &&
+        !num.toUpperCase().contains('X')) {
       setState(() => _whatsappNumber = num);
     }
   }

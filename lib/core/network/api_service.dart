@@ -455,21 +455,50 @@ class ApiService {
     bool isVisibleToMembers = true,
     String? imageFilePath,
   }) async {
-    final formData = FormData.fromMap({
+    final map = <String, dynamic>{
       'name': name,
       'category': category,
-      'stock': stock,
-      'price': price,
-      'min_threshold': minThreshold,
-      'is_visible_to_members': isVisibleToMembers ? 1 : 0,
-      if (imageFilePath != null && imageFilePath.isNotEmpty)
-        'image': await MultipartFile.fromFile(
-          imageFilePath,
-          filename: imageFilePath.split(RegExp(r'[/\\]')).last,
-        ),
-    });
-    final res = await _dio.post('products', data: formData);
-    return Product.fromJson(res.data as Map<String, dynamic>);
+      'stock': stock.toString(),
+      'price': price.toString(),
+      'min_threshold': minThreshold.toString(),
+      'is_visible_to_members': isVisibleToMembers ? '1' : '0',
+    };
+    if (imageFilePath != null && imageFilePath.isNotEmpty) {
+      final rawName = imageFilePath.split(RegExp(r'[/\\]')).last;
+      final ext = rawName.contains('.') ? rawName.split('.').last.toLowerCase() : 'jpg';
+      final safeName = ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext)
+          ? rawName
+          : '$rawName.jpg';
+      map['image'] = await MultipartFile.fromFile(
+        imageFilePath,
+        filename: safeName,
+      );
+    }
+    final formData = FormData.fromMap(map);
+    final res = await _dio.post(
+      'products',
+      data: formData,
+      options: Options(validateStatus: (s) => s != null && s < 600),
+    );
+    final status = res.statusCode ?? 200;
+    if (status >= 400) {
+      throw Exception(_extractServerMessage(res.data, status));
+    }
+    if (res.data is Map<String, dynamic>) {
+      final dataMap = res.data as Map<String, dynamic>;
+      if (dataMap['product'] is Map<String, dynamic>) {
+        return Product.fromJson(dataMap['product'] as Map<String, dynamic>);
+      }
+      return Product.fromJson(dataMap);
+    }
+    return Product(
+      name: name,
+      category: category,
+      stock: stock,
+      price: price,
+      minThreshold: minThreshold,
+      isVisibleToMembers: isVisibleToMembers,
+    );
   }
 
   Future<Product> updateProduct({
@@ -482,21 +511,47 @@ class ApiService {
     bool isVisibleToMembers = true,
     String? imageFilePath,
   }) async {
-    final formData = FormData.fromMap({
+    final map = <String, dynamic>{
       'name': name,
       'category': category,
-      'stock': stock,
-      'price': price,
-      'min_threshold': minThreshold,
-      'is_visible_to_members': isVisibleToMembers ? 1 : 0,
-      if (imageFilePath != null && imageFilePath.isNotEmpty)
-        'image': await MultipartFile.fromFile(
-          imageFilePath,
-          filename: imageFilePath.split(RegExp(r'[/\\]')).last,
-        ),
-    });
-    final res = await _dio.post('products/$id/update', data: formData);
-    return Product.fromJson(res.data as Map<String, dynamic>);
+      'stock': stock.toString(),
+      'price': price.toString(),
+      'min_threshold': minThreshold.toString(),
+      'is_visible_to_members': isVisibleToMembers ? '1' : '0',
+    };
+    if (imageFilePath != null && imageFilePath.isNotEmpty) {
+      final rawName = imageFilePath.split(RegExp(r'[/\\]')).last;
+      final ext = rawName.contains('.') ? rawName.split('.').last.toLowerCase() : 'jpg';
+      final safeName = ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext)
+          ? rawName
+          : '$rawName.jpg';
+      map['image'] = await MultipartFile.fromFile(
+        imageFilePath,
+        filename: safeName,
+      );
+    }
+    final formData = FormData.fromMap(map);
+    final res = await _dio.post(
+      'products/$id/update',
+      data: formData,
+      options: Options(validateStatus: (s) => s != null && s < 600),
+    );
+    final status = res.statusCode ?? 200;
+    if (status >= 400) {
+      throw Exception(_extractServerMessage(res.data, status));
+    }
+    if (res.data is Map<String, dynamic>) {
+      return Product.fromJson(res.data as Map<String, dynamic>);
+    }
+    return Product(
+      id: id,
+      name: name,
+      category: category,
+      stock: stock,
+      price: price,
+      minThreshold: minThreshold,
+      isVisibleToMembers: isVisibleToMembers,
+    );
   }
 
   Future<Product> updateProductStock(int id, int change) async {
@@ -747,16 +802,51 @@ class ApiService {
     return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
+  static String _extractServerMessage(dynamic data, int statusCode) {
+    if (data is Map) {
+      if (data['errors'] is Map && (data['errors'] as Map).isNotEmpty) {
+        final firstErr = (data['errors'] as Map).values.first;
+        if (firstErr is List && firstErr.isNotEmpty) {
+          return firstErr.first.toString();
+        }
+        return firstErr.toString();
+      }
+      if (data['message'] != null && data['message'].toString().trim().isNotEmpty) {
+        return data['message'].toString().trim();
+      }
+    }
+    if (data is String && data.trim().isNotEmpty && !data.trimLeft().startsWith('<')) {
+      return data.trim();
+    }
+    return 'Server error ($statusCode). Please try again.';
+  }
+
   static String extractError(Object e, {String fallback = 'Request failed.'}) {
     if (e is DioException) {
       final data = e.response?.data;
-      if (data is Map && data['message'] != null) {
-        return data['message'].toString();
+      if (data is Map) {
+        if (data['errors'] is Map && (data['errors'] as Map).isNotEmpty) {
+          final firstErr = (data['errors'] as Map).values.first;
+          if (firstErr is List && firstErr.isNotEmpty) {
+            return firstErr.first.toString();
+          }
+          return firstErr.toString();
+        }
+        if (data['message'] != null) {
+          return data['message'].toString();
+        }
       }
-      if (data is String && data.isNotEmpty) {
+      if (data is String && data.isNotEmpty && !data.trimLeft().startsWith('<')) {
         return data;
       }
-      if (e.message != null) return e.message!;
+      if (e.message != null && e.message!.isNotEmpty) return e.message!;
+    }
+    final raw = e.toString();
+    if (raw.startsWith('Exception: ')) {
+      return raw.substring('Exception: '.length).trim();
+    }
+    if (raw.isNotEmpty && !raw.contains('Instance of')) {
+      return raw;
     }
     return fallback;
   }

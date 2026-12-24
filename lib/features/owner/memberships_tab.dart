@@ -262,6 +262,7 @@ class _MembershipsTabState extends State<MembershipsTab> {
                             itemBuilder: (_, i) {
                               final p = _plans[i];
                               final desc = p.description?.trim() ?? '';
+                              final isMaster = p.isMasterPlan;
                               return Material(
                                 color: AppColors.surfaceWhite,
                                 elevation: 1,
@@ -281,15 +282,57 @@ class _MembershipsTabState extends State<MembershipsTab> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Text(
-                                                  p.name,
-                                                  style: const TextStyle(
-                                                    color: AppColors.textMain,
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
+                                                  children: [
+                                                    Text(
+                                                      p.name,
+                                                      style: const TextStyle(
+                                                        color: AppColors.textMain,
+                                                        fontSize: 16,
+                                                        fontWeight: FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: isMaster
+                                                            ? const Color(0xFF344054)
+                                                            : const Color(0xFFECFDF3),
+                                                        borderRadius:
+                                                            BorderRadius.circular(6),
+                                                        border: isMaster
+                                                            ? null
+                                                            : Border.all(
+                                                                color: const Color(
+                                                                    0xFFA6F4C5),
+                                                              ),
+                                                      ),
+                                                      child: Text(
+                                                        isMaster
+                                                            ? 'MASTER'
+                                                            : 'CUSTOM',
+                                                        style: TextStyle(
+                                                          color: isMaster
+                                                              ? Colors.white
+                                                              : const Color(
+                                                                  0xFF027A48),
+                                                          fontSize: 9.5,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const SizedBox(height: 5),
                                                 Container(
                                                   padding: const EdgeInsets
                                                       .symmetric(
@@ -355,32 +398,101 @@ class _MembershipsTabState extends State<MembershipsTab> {
                                         ),
                                       ],
                                       const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: SizedBox(
+                                      if (isMaster)
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 7,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF8FAFC),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: const Color(0xFFE2E8F0),
+                                            ),
+                                          ),
+                                          child: const Row(
+                                            children: [
+                                              Icon(
+                                                Icons.lock_outline_rounded,
+                                                size: 14,
+                                                color: Color(0xFF475569),
+                                              ),
+                                              SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  'Master Plan • Read-only (cannot be deleted)',
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: Color(0xFF475569),
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      else
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: 36,
+                                                child: OutlinedButton.icon(
+                                                  onPressed: () =>
+                                                      _openPlanEditor(existing: p),
+                                                  style: OutlinedButton.styleFrom(
+                                                    foregroundColor:
+                                                        AppColors.welcomeTextMain,
+                                                    side: const BorderSide(
+                                                      color: Color(0xFFCBD5E1),
+                                                    ),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                    ),
+                                                  ),
+                                                  icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                    size: 15,
+                                                  ),
+                                                  label: const Text(
+                                                    'Edit Plan',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            SizedBox(
                                               height: 36,
                                               child: OutlinedButton.icon(
-                                                onPressed: () =>
-                                                    _openPlanEditor(existing: p),
+                                                onPressed: () => _deletePlan(p),
                                                 style: OutlinedButton.styleFrom(
                                                   foregroundColor:
-                                                      AppColors.welcomeTextMain,
+                                                      const Color(0xFFB42318),
+                                                  backgroundColor:
+                                                      const Color(0xFFFEF3F2),
                                                   side: const BorderSide(
-                                                    color: Color(0xFFCBD5E1),
+                                                    color: Color(0xFFFECDCA),
                                                   ),
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
-                                                        BorderRadius.circular(
-                                                            8),
+                                                        BorderRadius.circular(8),
                                                   ),
                                                 ),
                                                 icon: const Icon(
-                                                  Icons.edit_outlined,
+                                                  Icons.delete_outline,
                                                   size: 15,
                                                 ),
                                                 label: const Text(
-                                                  'Edit Plan',
+                                                  'Delete',
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.bold,
@@ -388,40 +500,8 @@ class _MembershipsTabState extends State<MembershipsTab> {
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          SizedBox(
-                                            height: 36,
-                                            child: OutlinedButton.icon(
-                                              onPressed: () => _deletePlan(p),
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor:
-                                                    const Color(0xFFB42318),
-                                                backgroundColor:
-                                                    const Color(0xFFFEF3F2),
-                                                side: const BorderSide(
-                                                  color: Color(0xFFFECDCA),
-                                                ),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                              ),
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 15,
-                                              ),
-                                              label: const Text(
-                                                'Delete',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                          ],
+                                        ),
                                     ],
                                   ),
                                 ),

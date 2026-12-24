@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymstack_flutter/app/theme/app_colors.dart';
 import 'package:gymstack_flutter/app/theme/app_theme.dart';
+import 'package:gymstack_flutter/core/constants/app_constants.dart';
 import 'package:gymstack_flutter/core/constants/indian_locations.dart';
+import 'package:gymstack_flutter/core/network/api_service.dart';
 import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
@@ -1260,6 +1262,78 @@ void main() {
         await tester.tap(find.text('OPEN_ROLES'));
         await tester.pumpAndSettle();
         expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WYSIWYG RichTextEditorField hides HTML tags, MembershipPlan protects Master plans, and WhatsApp Support uses 8358826116',
+      (WidgetTester tester) async {
+        // 1. WYSIWYG editor shows formatted visual text without HTML tags
+        final htmlOutCtrl = TextEditingController(
+          text: '<h3>Day 1</h3><p><b>Squats</b> 4x10</p><ul><li>Bench</li></ul>',
+        );
+        addTearDown(htmlOutCtrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: RichTextEditorField(controller: htmlOutCtrl),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.textContaining('<h3>'), findsNothing);
+        expect(find.textContaining('<b>'), findsNothing);
+        expect(find.textContaining('<li>'), findsNothing);
+        expect(find.textContaining('Squats 4x10'), findsOneWidget);
+        expect(find.textContaining('• Bench'), findsOneWidget);
+
+        // Toggle Bold and Bullet buttons -> still zero raw tags shown in editor
+        await tester.tap(find.text('B'));
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.format_list_bulleted));
+        await tester.pump();
+        expect(find.textContaining('<b>'), findsNothing);
+        expect(find.textContaining('<li>'), findsNothing);
+
+        // 2. MembershipPlan distinguishes read-only Master vs Gym-owned Custom plans
+        final masterMembership = MembershipPlan.fromJson({
+          'id': 1,
+          'gym_id': null,
+          'is_master': true,
+          'name': 'Monthly Basic',
+          'price': 1000,
+          'duration': 1,
+        });
+        final customMembership = MembershipPlan.fromJson({
+          'id': 14,
+          'gym_id': 7,
+          'is_master': 0,
+          'name': 'VIP Transformation',
+          'price': 4999,
+          'duration': 3,
+        });
+        expect(masterMembership.isMasterPlan, isTrue);
+        expect(customMembership.isMasterPlan, isFalse);
+
+        // 3. Support WhatsApp uses +91 8358826116
+        expect(AppConstants.supportWhatsAppNumber, contains('8358826116'));
+        expect(
+          WhatsAppHelper.buildWaMeUri(
+            phone: AppConstants.supportWhatsAppNumber,
+            message: 'Help',
+          ).toString(),
+          'https://wa.me/918358826116?text=Help',
+        );
+        expect(
+          ApiService.extractError(Exception('The image field must be an image.')),
+          'The image field must be an image.',
+        );
       },
     );
   });

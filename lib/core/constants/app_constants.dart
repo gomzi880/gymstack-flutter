@@ -5,9 +5,9 @@ class AppConstants {
   /// Support contact email address.
   static const String supportEmail = 'support@gymstack.in';
 
-  /// Default Customer Service WhatsApp number (+91-XXXXXXXXXX placeholder until updated).
+  /// Default Customer Service WhatsApp number (+91 8358826116).
   /// Live values can also be overridden dynamically via `GET /api/support-config`.
-  static const String supportWhatsAppNumber = '+91-XXXXXXXXXX';
+  static const String supportWhatsAppNumber = '+91 8358826116';
 
   /// Default pre-filled message when launching Customer Service WhatsApp chat.
   static const String supportWhatsAppDefaultMessage =

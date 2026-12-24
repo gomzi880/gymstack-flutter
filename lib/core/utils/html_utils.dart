@@ -119,7 +119,9 @@ class HtmlUtils {
   static String stripHtml(String htmlString) {
     var text = htmlString
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'</h[1-6]>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n\n')
+        .replaceAll(RegExp(r'</ul>|</ol>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'</li>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '• ')
         .replaceAll(RegExp(r'<[^>]*>'), '')
