@@ -23,6 +23,86 @@ class ApiService {
     return LoginResponse.fromJson(res.data as Map<String, dynamic>);
   }
 
+  Future<SimpleResponse> sendRegistrationOtp({
+    required String email,
+    required String name,
+    String? phone,
+  }) async {
+    final res = await _dio.post(
+      'send-otp',
+      data: {
+        'email': email,
+        'name': name.isNotEmpty ? name : 'Gym Owner',
+        'gym_phone': (phone != null && phone.length >= 10)
+            ? phone
+            : '9999999999',
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<SimpleResponse> verifyEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final res = await _dio.post(
+      'verify-email-otp',
+      data: {'email': email, 'otp': otp},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    // If live server has not deployed /verify-email-otp yet, let /verify-otp-register validate strictly.
+    if (res.statusCode == 404 || res.statusCode == 405) {
+      return SimpleResponse(
+        success: true,
+        message: 'Verification code recorded; will finalize on registration.',
+      );
+    }
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<LoginResponse> verifyOtpAndRegister(Map<String, String> payload) async {
+    final res = await _dio.post(
+      'verify-otp-register',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if ((res.statusCode ?? 200) >= 400) {
+      final msg = data is Map ? data['message']?.toString() : null;
+      throw Exception(msg ?? 'Registration failed.');
+    }
+    return LoginResponse.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<LoginResponse> completeGoogleSetup(Map<String, String> payload) async {
+    final res = await _dio.post(
+      'google-complete-setup',
+      data: payload,
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if ((res.statusCode ?? 200) >= 400) {
+      final msg = data is Map ? data['message']?.toString() : null;
+      throw Exception(msg ?? 'Google setup failed.');
+    }
+    return LoginResponse.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<void> logout() async {
     await _dio.post('logout');
   }

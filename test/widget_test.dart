@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gymstack_flutter/app/theme/app_colors.dart';
 import 'package:gymstack_flutter/app/theme/app_theme.dart';
+import 'package:gymstack_flutter/core/constants/indian_locations.dart';
 import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
@@ -13,6 +14,7 @@ import 'package:gymstack_flutter/core/services/member_cart_service.dart';
 import 'package:gymstack_flutter/core/services/session_service.dart';
 import 'package:gymstack_flutter/data/models/models.dart';
 import 'package:gymstack_flutter/features/auth/login_screen.dart';
+import 'package:gymstack_flutter/features/auth/register_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
@@ -1047,6 +1049,77 @@ void main() {
           find.descendant(of: bottomNav, matching: find.text('Logout')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'RegisterScreen fixes City dropdown via fallback, shows Password Strength + Confirm Password, Email OTP gate, and Gmail Password Setup',
+      (WidgetTester tester) async {
+        expect(IndianLocations.states, contains('Maharashtra'));
+        expect(IndianLocations.citiesFor('Maharashtra'), contains('Mumbai'));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const RegisterScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byKey(const Key('gmail_register_btn')), findsOneWidget);
+        expect(find.byKey(const Key('send_email_otp_btn')), findsOneWidget);
+        expect(find.text('Verify Email Code First'), findsOneWidget);
+
+        // Toggle Gmail ID registration mode and verify mandatory password security notice
+        await tester.tap(find.byKey(const Key('gmail_register_btn')));
+        await tester.pump();
+        expect(find.text('Google Gmail Mode Active'), findsOneWidget);
+        expect(
+          find.textContaining('Set & update a password below'),
+          findsOneWidget,
+        );
+
+        // Select State -> populates City dropdown cleanly even when live API fails
+        final stateDropdown = find.byKey(const Key('register_state_dropdown'));
+        await tester.dragUntilVisible(
+          stateDropdown,
+          find.byType(SingleChildScrollView),
+          const Offset(0, -180),
+        );
+        await tester.tap(stateDropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delhi').last);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final cityDropdown = find.byKey(const Key('register_city_dropdown'));
+        await tester.tap(cityDropdown);
+        await tester.pumpAndSettle();
+        expect(find.text('New Delhi').last, findsOneWidget);
+        await tester.tap(find.text('New Delhi').last);
+        await tester.pumpAndSettle();
+
+        // Enter Password & mismatched Confirm Password -> check live strength meter & match check
+        final pwdField = find.byKey(const Key('register_password_input'));
+        await tester.dragUntilVisible(
+          pwdField,
+          find.byType(SingleChildScrollView),
+          const Offset(0, -180),
+        );
+        await tester.enterText(pwdField, 'Strong@2026');
+        await tester.pump();
+        expect(find.text('Strong'), findsOneWidget);
+
+        final confirmField =
+            find.byKey(const Key('register_confirm_password_input'));
+        await tester.enterText(confirmField, 'Mismatch1');
+        await tester.pump();
+        expect(find.text('Passwords do not match'), findsOneWidget);
+
+        await tester.enterText(confirmField, 'Strong@2026');
+        await tester.pump();
+        expect(find.text('Passwords match'), findsOneWidget);
       },
     );
   });
