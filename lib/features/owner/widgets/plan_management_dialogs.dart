@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/network/api_service.dart';
-import '../../../core/utils/html_utils.dart';
 import '../../../data/models/models.dart';
+import '../../shared/widgets/rich_text_editor_field.dart';
 import '../../shared/widgets/status_alert_dialog.dart';
 
 /// Shared member picker modal so gym owners can assign any Workout or Diet plan
@@ -273,508 +273,514 @@ class _AssignPlanToMemberDialogState extends State<_AssignPlanToMemberDialog> {
   }
 }
 
-/// Modal dialog for creating a new Workout Plan or editing/customizing a template.
-/// Editing a pre-built master template saves a gym-specific custom copy on the backend.
+/// Opens the full-screen Workout Plan editor page with rich text formatting.
+/// Editing a pre-built master template saves a gym-specific custom copy.
 Future<bool> showWorkoutPlanEditorDialog(
   BuildContext context, {
   WorkoutPlan? existing,
 }) async {
-  final isEditing = existing != null;
-  final nameCtrl = TextEditingController(text: existing?.name ?? '');
-  final durationCtrl =
-      TextEditingController(text: existing?.duration ?? '45 mins');
-  final exercisesCtrl = TextEditingController(
-    text: existing != null
-        ? HtmlUtils.formatPlanContent(existing.exercises)
-        : '',
+  final saved = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (_) => WorkoutPlanEditorScreen(existing: existing),
+    ),
   );
+  return saved == true;
+}
 
-  const levels = ['Beginner', 'Intermediate', 'Advanced'];
-  var selectedLevel =
-      levels.contains(existing?.level) ? existing!.level! : levels.first;
+class WorkoutPlanEditorScreen extends StatefulWidget {
+  final WorkoutPlan? existing;
 
-  var saving = false;
-  String? validationMsg;
+  const WorkoutPlanEditorScreen({super.key, this.existing});
 
-  final saved = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) {
-      final size = MediaQuery.of(ctx).size;
-      return StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          Future<void> handleSubmit() async {
-            final name = nameCtrl.text.trim();
-            final duration = durationCtrl.text.trim();
-            final exercises = exercisesCtrl.text.trim();
+  @override
+  State<WorkoutPlanEditorScreen> createState() =>
+      _WorkoutPlanEditorScreenState();
+}
 
-            if (name.isEmpty || duration.isEmpty || exercises.isEmpty) {
-              setDialogState(() {
-                validationMsg = 'Please fill in Name, Duration, and Exercises.';
-              });
-              return;
-            }
+class _WorkoutPlanEditorScreenState extends State<WorkoutPlanEditorScreen> {
+  static const List<String> _levels = ['Beginner', 'Intermediate', 'Advanced'];
 
-            setDialogState(() {
-              saving = true;
-              validationMsg = null;
-            });
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _durationCtrl;
+  late final TextEditingController _exercisesCtrl;
+  late String _selectedLevel;
+  bool _saving = false;
+  String? _validationMsg;
 
-            try {
-              final draft = WorkoutPlan(
-                id: existing?.id ?? 0,
-                name: name,
-                level: selectedLevel,
-                duration: duration,
-                exercises: exercises,
-              );
-              if (isEditing) {
-                await ApiService.instance.updateWorkout(existing.id, draft);
-              } else {
-                await ApiService.instance.createWorkout(draft);
-              }
-              if (ctx.mounted) {
-                Navigator.of(ctx).pop(true);
-              }
-            } catch (e) {
-              if (ctx.mounted) {
-                setDialogState(() {
-                  saving = false;
-                  validationMsg = ApiService.extractError(
-                    e,
-                    fallback: 'Could not save workout plan.',
-                  );
-                });
-              }
-            }
-          }
+  bool get _isEditing => widget.existing != null;
 
-          return AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 16,
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _nameCtrl = TextEditingController(text: existing?.name ?? '');
+    _durationCtrl = TextEditingController(text: existing?.duration ?? '45 mins');
+    _exercisesCtrl = TextEditingController(
+      text: existing?.exercises ?? '',
+    );
+    _selectedLevel =
+        _levels.contains(existing?.level) ? existing!.level! : _levels.first;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _durationCtrl.dispose();
+    _exercisesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    final name = _nameCtrl.text.trim();
+    final duration = _durationCtrl.text.trim();
+    final exercises = _exercisesCtrl.text.trim();
+
+    if (name.isEmpty || duration.isEmpty || exercises.isEmpty) {
+      setState(() {
+        _validationMsg = 'Please fill in Name, Duration, and Exercises.';
+      });
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _validationMsg = null;
+    });
+
+    try {
+      final payload = WorkoutPlan(
+        name: name,
+        level: _selectedLevel,
+        duration: duration,
+        exercises: exercises,
+      );
+      if (_isEditing) {
+        await ApiService.instance.updateWorkout(widget.existing!.id, payload);
+      } else {
+        await ApiService.instance.createWorkout(payload);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _validationMsg = ApiService.extractError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = widget.existing;
+    final titleText = _isEditing
+        ? (existing!.isMaster ? 'Customize Workout Plan' : 'Edit Workout Plan')
+        : 'Add New Workout Plan';
+
+    return Scaffold(
+      backgroundColor: AppColors.backgroundLight,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: _saving ? null : () => Navigator.of(context).maybePop(false),
+        ),
+        title: Text(titleText),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton(
+              onPressed: _saving ? null : _handleSubmit,
+              child: Text(
+                _saving ? 'Saving...' : 'Save',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
             ),
-            titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Text(
-              isEditing
-                  ? (existing.isMaster
-                      ? 'Customize Master Workout'
-                      : 'Edit Workout Plan')
-                  : 'Add New Workout Plan',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            content: SizedBox(
-              width: size.width,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: size.height * 0.7),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (existing?.isMaster == true) ...[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFCF9F2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFEADFCD)),
-                          ),
-                          child: const Text(
-                            'Saving edits creates your own custom copy for your gym without altering the global template.',
-                            style: TextStyle(
-                              color: AppColors.welcomePrimaryContainer,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      if (validationMsg != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3F2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECDCA)),
-                          ),
-                          child: Text(
-                            validationMsg!,
-                            style: const TextStyle(
-                              color: Color(0xFFB42318),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Workout Plan Name',
-                          hintText: 'e.g., Lean Hypertrophy 4-Day Split',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        value: selectedLevel,
-                        decoration: const InputDecoration(
-                          labelText: 'Fitness Level',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                        items: levels
-                            .map((lvl) => DropdownMenuItem<String>(
-                                  value: lvl,
-                                  child: Text(lvl),
-                                ))
-                            .toList(),
-                        onChanged: saving
-                            ? null
-                            : (v) {
-                                if (v != null) {
-                                  setDialogState(() => selectedLevel = v);
-                                }
-                              },
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: durationCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Session Duration',
-                          hintText: 'e.g., 50 mins',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: exercisesCtrl,
-                        minLines: 6,
-                        maxLines: 11,
-                        decoration: const InputDecoration(
-                          labelText: 'Days, Exercises, Sets & Reps',
-                          hintText:
-                              'Day 1: Push Focus\n• Bench Press: 4 sets × 8-10 reps\n• Overhead Press: 3 sets × 10 reps',
-                          alignLabelWithHint: true,
-                          contentPadding: EdgeInsets.all(14),
-                        ),
-                      ),
-                    ],
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_isEditing && existing!.isMaster)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF3),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFA6F4C5)),
+                ),
+                child: const Text(
+                  'Saving edits to a pre-built Master Template creates a separate custom copy under your gym without changing the global default.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF027A48),
+                    height: 1.4,
                   ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving ? null : () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: saving ? null : handleSubmit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.welcomePrimaryContainer,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(110, 42),
+            if (_validationMsg != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECDCA)),
                 ),
-                child: saving
+                child: Text(
+                  _validationMsg!,
+                  style: const TextStyle(color: Color(0xFFB42318), fontSize: 12.5),
+                ),
+              ),
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              elevation: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Workout Plan Title *',
+                        hintText: 'e.g., Hypertrophy Upper/Lower Split',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _selectedLevel,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Fitness Level',
+                            ),
+                            items: _levels
+                                .map((l) =>
+                                    DropdownMenuItem(value: l, child: Text(l)))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() => _selectedLevel = v);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _durationCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Duration *',
+                              hintText: 'e.g., 55 mins',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    RichTextEditorField(
+                      controller: _exercisesCtrl,
+                      label: 'Workout Structure & Exercises *',
+                      hintText:
+                          'Example:\nWarmup: 5 mins treadmill\nSquats: 4 sets x 8-10 reps\nBench Press: 3 sets x 10 reps',
+                      minLines: 11,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _saving ? null : _handleSubmit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.welcomeTextMain,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: _saving
                     ? const SizedBox(
-                        width: 16,
-                        height: 16,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
                         ),
                       )
-                    : Text(
-                        isEditing
-                            ? (existing.isMaster
-                                ? 'Save Custom Copy'
-                                : 'Save Changes')
-                            : 'Create Plan',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                    : const Icon(Icons.check_circle_outline, size: 19),
+                label: Text(
+                  _isEditing
+                      ? (existing!.isMaster
+                          ? 'Save as Custom Gym Plan'
+                          : 'Save Workout Changes')
+                      : 'Create Workout Plan',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ],
-          );
-        },
-      );
-    },
-  );
-
-  nameCtrl.dispose();
-  durationCtrl.dispose();
-  exercisesCtrl.dispose();
-  return saved == true;
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// Modal dialog for creating a new Diet Plan or editing/customizing a template.
-/// Editing a pre-built master template saves a gym-specific custom copy on the backend.
+/// Opens the full-screen Diet Plan editor page with rich text formatting.
+/// Editing a pre-built master template saves a gym-specific custom copy.
 Future<bool> showDietPlanEditorDialog(
   BuildContext context, {
   DietPlan? existing,
 }) async {
-  final isEditing = existing != null;
-  final nameCtrl = TextEditingController(text: existing?.name ?? '');
-  final caloriesCtrl =
-      TextEditingController(text: existing?.calorieTarget ?? '2000 kcal');
-  final descCtrl = TextEditingController(
-    text: existing != null
-        ? HtmlUtils.stripHtml(existing.description ?? '')
-        : '',
+  final saved = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (_) => DietPlanEditorScreen(existing: existing),
+    ),
   );
+  return saved == true;
+}
 
-  const presets = <String, String>{
-    'Weight Loss': '1600 kcal',
-    'Fat Loss & Toning': '1750 kcal',
-    'Maintenance': '2200 kcal',
-    'Weight Gain': '3000 kcal',
-  };
+class DietPlanEditorScreen extends StatefulWidget {
+  final DietPlan? existing;
 
-  var saving = false;
-  String? validationMsg;
+  const DietPlanEditorScreen({super.key, this.existing});
 
-  final saved = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) {
-      final size = MediaQuery.of(ctx).size;
-      return StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          Future<void> handleSubmit() async {
-            final name = nameCtrl.text.trim();
-            final calories = caloriesCtrl.text.trim();
-            final description = descCtrl.text.trim();
+  @override
+  State<DietPlanEditorScreen> createState() => _DietPlanEditorScreenState();
+}
 
-            if (name.isEmpty || calories.isEmpty || description.isEmpty) {
-              setDialogState(() {
-                validationMsg =
-                    'Please fill in Plan Name, Calorie Target, and Meal Details.';
-              });
-              return;
-            }
+class _DietPlanEditorScreenState extends State<DietPlanEditorScreen> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _caloriesCtrl;
+  late final TextEditingController _descCtrl;
+  bool _saving = false;
+  String? _validationMsg;
 
-            setDialogState(() {
-              saving = true;
-              validationMsg = null;
-            });
+  bool get _isEditing => widget.existing != null;
 
-            try {
-              final draft = DietPlan(
-                id: existing?.id ?? 0,
-                name: name,
-                calorieTarget: calories,
-                description: description,
-              );
-              if (isEditing) {
-                await ApiService.instance.updateDiet(existing.id, draft);
-              } else {
-                await ApiService.instance.createDiet(draft);
-              }
-              if (ctx.mounted) {
-                Navigator.of(ctx).pop(true);
-              }
-            } catch (e) {
-              if (ctx.mounted) {
-                setDialogState(() {
-                  saving = false;
-                  validationMsg = ApiService.extractError(
-                    e,
-                    fallback: 'Could not save diet plan.',
-                  );
-                });
-              }
-            }
-          }
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _nameCtrl = TextEditingController(text: existing?.name ?? '');
+    _caloriesCtrl =
+        TextEditingController(text: existing?.calorieTarget ?? '2200 kcal');
+    _descCtrl = TextEditingController(
+      text: existing?.description ?? '',
+    );
+  }
 
-          return AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 16,
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _caloriesCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    final name = _nameCtrl.text.trim();
+    final calories = _caloriesCtrl.text.trim();
+    final description = _descCtrl.text.trim();
+
+    if (name.isEmpty || calories.isEmpty || description.isEmpty) {
+      setState(() {
+        _validationMsg =
+            'Please fill in Plan Name, Calorie Target, and Meal Details.';
+      });
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _validationMsg = null;
+    });
+
+    try {
+      final payload = DietPlan(
+        name: name,
+        calorieTarget: calories,
+        description: description,
+      );
+      if (_isEditing) {
+        await ApiService.instance.updateDiet(widget.existing!.id, payload);
+      } else {
+        await ApiService.instance.createDiet(payload);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _validationMsg = ApiService.extractError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = widget.existing;
+    final titleText = _isEditing
+        ? (existing!.isMaster ? 'Customize Diet Plan' : 'Edit Diet Plan')
+        : 'Add New Diet Plan';
+
+    return Scaffold(
+      backgroundColor: AppColors.backgroundLight,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: _saving ? null : () => Navigator.of(context).maybePop(false),
+        ),
+        title: Text(titleText),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton(
+              onPressed: _saving ? null : _handleSubmit,
+              child: Text(
+                _saving ? 'Saving...' : 'Save',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
             ),
-            titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: Text(
-              isEditing
-                  ? (existing.isMaster
-                      ? 'Customize Master Diet'
-                      : 'Edit Diet Plan')
-                  : 'Add New Diet Plan',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            content: SizedBox(
-              width: size.width,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: size.height * 0.7),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (existing?.isMaster == true) ...[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFCF9F2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFEADFCD)),
-                          ),
-                          child: const Text(
-                            'Saving edits creates your own custom copy for your gym without altering the global template.',
-                            style: TextStyle(
-                              color: AppColors.welcomePrimaryContainer,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      if (validationMsg != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3F2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECDCA)),
-                          ),
-                          child: Text(
-                            validationMsg!,
-                            style: const TextStyle(
-                              color: Color(0xFFB42318),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Diet Plan Name',
-                          hintText: 'e.g., Weight Loss High Protein 1700',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Quick Goal Preset',
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: presets.entries.map((entry) {
-                          return ActionChip(
-                            label: Text(
-                              entry.key,
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            backgroundColor: const Color(0xFFFCF9F2),
-                            side: const BorderSide(color: Color(0xFFEADFCD)),
-                            onPressed: saving
-                                ? null
-                                : () {
-                                    caloriesCtrl.text = entry.value;
-                                  },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: caloriesCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Daily Calorie Target',
-                          hintText: 'e.g., 1750 kcal or 3000 kcal',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: descCtrl,
-                        minLines: 6,
-                        maxLines: 11,
-                        decoration: const InputDecoration(
-                          labelText: 'Meal Schedule, Timings & Macros',
-                          hintText:
-                              'Breakfast (8:30 AM): 4 egg whites + oats\nLunch (1:30 PM): Grilled chicken/paneer + rice + salad\nDinner (8:00 PM): Stir-fried protein + greens',
-                          alignLabelWithHint: true,
-                          contentPadding: EdgeInsets.all(14),
-                        ),
-                      ),
-                    ],
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_isEditing && existing!.isMaster)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF3),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFA6F4C5)),
+                ),
+                child: const Text(
+                  'Saving edits to a pre-built Master Template creates a separate custom copy under your gym without changing the global default.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF027A48),
+                    height: 1.4,
                   ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving ? null : () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: saving ? null : handleSubmit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.welcomePrimaryContainer,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(110, 42),
+            if (_validationMsg != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECDCA)),
                 ),
-                child: saving
+                child: Text(
+                  _validationMsg!,
+                  style: const TextStyle(color: Color(0xFFB42318), fontSize: 12.5),
+                ),
+              ),
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              elevation: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Diet Plan Name *',
+                        hintText: 'e.g., Lean Fat Loss Vegetarian Diet',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _caloriesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Daily Calorie & Macro Target *',
+                        hintText: 'e.g., 1800 kcal | P: 130g C: 160g F: 55g',
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    RichTextEditorField(
+                      controller: _descCtrl,
+                      label: 'Meals, Timings & Nutrition Notes *',
+                      hintText:
+                          'Example:\n07:30 AM Breakfast: 40g Oats + 25g Whey + Almonds\n01:30 PM Lunch: 150g Paneer / Chicken + 150g Rice + Salad',
+                      minLines: 11,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _saving ? null : _handleSubmit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.welcomeTextMain,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: _saving
                     ? const SizedBox(
-                        width: 16,
-                        height: 16,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
                         ),
                       )
-                    : Text(
-                        isEditing
-                            ? (existing.isMaster
-                                ? 'Save Custom Copy'
-                                : 'Save Changes')
-                            : 'Create Plan',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                    : const Icon(Icons.check_circle_outline, size: 19),
+                label: Text(
+                  _isEditing
+                      ? (existing!.isMaster
+                          ? 'Save as Custom Gym Plan'
+                          : 'Save Diet Changes')
+                      : 'Create Diet Plan',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ],
-          );
-        },
-      );
-    },
-  );
-
-  nameCtrl.dispose();
-  caloriesCtrl.dispose();
-  descCtrl.dispose();
-  return saved == true;
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

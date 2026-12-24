@@ -209,6 +209,11 @@ class _GymProfileScreenState extends State<GymProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text('Gym Profile & Settings'),
       ),
       body: SingleChildScrollView(

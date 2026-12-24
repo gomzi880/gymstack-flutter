@@ -8,6 +8,7 @@ import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
 import 'package:gymstack_flutter/core/utils/password_strength.dart';
+import 'package:gymstack_flutter/core/utils/report_exporter.dart';
 import 'package:gymstack_flutter/core/utils/whatsapp_helper.dart';
 import 'package:gymstack_flutter/core/services/location_service.dart';
 import 'package:gymstack_flutter/core/services/member_cart_service.dart';
@@ -15,6 +16,7 @@ import 'package:gymstack_flutter/core/services/session_service.dart';
 import 'package:gymstack_flutter/data/models/models.dart';
 import 'package:gymstack_flutter/features/auth/login_screen.dart';
 import 'package:gymstack_flutter/features/auth/register_screen.dart';
+import 'package:gymstack_flutter/features/auth/role_selection_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
@@ -23,13 +25,16 @@ import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
 import 'package:gymstack_flutter/features/owner/member_details_screen.dart';
+import 'package:gymstack_flutter/features/owner/memberships_tab.dart';
 import 'package:gymstack_flutter/features/owner/overview_tab.dart';
 import 'package:gymstack_flutter/features/owner/owner_attendance_screen.dart';
 import 'package:gymstack_flutter/features/owner/owner_plans_hub_tab.dart';
 import 'package:gymstack_flutter/features/owner/owner_settings_tab.dart';
+import 'package:gymstack_flutter/features/owner/store_tab.dart';
 import 'package:gymstack_flutter/features/owner/widgets/plan_management_dialogs.dart';
 import 'package:gymstack_flutter/features/owner/workouts_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
+import 'package:gymstack_flutter/features/shared/widgets/rich_text_editor_field.dart';
 import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
 
 void main() {
@@ -543,8 +548,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 450));
 
         expect(find.byKey(const Key('dashboard_license_pill')), findsOneWidget);
-        expect(find.text('+4% vs last mo'), findsOneWidget);
+        expect(find.text('0% vs last mo'), findsOneWidget);
+        expect(find.text('+4% vs last mo'), findsNothing);
         expect(find.text('Active Now'), findsOneWidget);
+        expect(find.text('Export Report'), findsOneWidget);
         expect(find.byKey(const Key('pending_dues_kpi_card')), findsOneWidget);
         expect(find.text('Collect Dues →'), findsOneWidget);
         expect(find.text('0 UNREAD ALERTS'), findsOneWidget);
@@ -581,8 +588,10 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.text('Contact Customer Service'), findsOneWidget);
+        expect(find.text('Get Support on WhatsApp'), findsOneWidget);
         expect(find.text('Alex Member'), findsOneWidget);
         expect(find.text('alex@ironhub.in'), findsOneWidget);
         expect(find.text('Send to Customer Service'), findsOneWidget);
@@ -792,6 +801,11 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        ScaffoldMessenger.of(
+          tester.element(find.byType(WorkoutsTab)),
+        ).clearSnackBars();
+        await tester.pumpAndSettle();
         expect(find.textContaining('Default Templates'), findsOneWidget);
         expect(find.textContaining('My Custom Gym Plans'), findsOneWidget);
         expect(find.text('Professional'), findsOneWidget);
@@ -799,20 +813,28 @@ void main() {
 
         await tester.tap(find.text('Add New Workout Plan'));
         await tester.pumpAndSettle();
-        expect(find.text('Workout Plan Name'), findsOneWidget);
-        expect(find.text('Create Plan'), findsOneWidget);
+        expect(find.byType(WorkoutPlanEditorScreen), findsOneWidget);
+        expect(find.byType(RichTextEditorField), findsOneWidget);
+        expect(find.text('Workout Plan Title *'), findsOneWidget);
+        expect(find.text('Create Workout Plan'), findsOneWidget);
 
-        await tester.tap(find.text('Create Plan'));
+        await tester.dragUntilVisible(
+          find.text('Create Workout Plan'),
+          find.byType(SingleChildScrollView),
+          const Offset(0, -150),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Create Workout Plan'));
         await tester.pump();
         expect(
           find.text('Please fill in Name, Duration, and Exercises.'),
           findsOneWidget,
         );
 
-        await tester.tap(find.text('Cancel'));
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
         await tester.pumpAndSettle();
 
-        // DietsTab Add New Diet Plan + Default vs Custom Filters
+        // DietsTab Add New Diet Plan + Full-screen Rich Text Editor
         await tester.pumpWidget(
           MaterialApp(
             key: const ValueKey('diets_tab_test'),
@@ -828,12 +850,13 @@ void main() {
 
         await tester.tap(find.text('Add New Diet Plan'));
         await tester.pumpAndSettle();
-        expect(find.text('Diet Plan Name'), findsOneWidget);
-        expect(find.text('Quick Goal Preset'), findsOneWidget);
-        await tester.tap(find.text('Cancel'));
+        expect(find.byType(DietPlanEditorScreen), findsOneWidget);
+        expect(find.byType(RichTextEditorField), findsOneWidget);
+        expect(find.text('Diet Plan Name *'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
         await tester.pumpAndSettle();
 
-        // Master workout customization banner test
+        // Master workout customization full-screen editor test
         await tester.pumpWidget(
           MaterialApp(
             key: const ValueKey('master_workout_edit_test'),
@@ -860,10 +883,10 @@ void main() {
         );
         await tester.tap(find.text('OPEN_EDIT'));
         await tester.pumpAndSettle();
-        expect(find.text('Customize Master Workout'), findsOneWidget);
-        expect(find.text('Save Custom Copy'), findsOneWidget);
+        expect(find.text('Customize Workout Plan'), findsOneWidget);
+        expect(find.text('Save as Custom Gym Plan'), findsOneWidget);
         expect(
-          find.textContaining('creates your own custom copy for your gym'),
+          find.textContaining('creates a separate custom copy under your gym'),
           findsOneWidget,
         );
       },
@@ -1120,6 +1143,123 @@ void main() {
         await tester.enterText(confirmField, 'Strong@2026');
         await tester.pump();
         expect(find.text('Passwords match'), findsOneWidget);
+      },
+    );
+
+    test(
+      'ReportExporter builds valid Excel-compatible CSV with KPI and member rows',
+      () {
+        final csv = ReportExporter.buildGymReportCsv(
+          gymName: 'Technets',
+          stats: StatsDetails(
+            totalMembers: 1,
+            activeMembers: 1,
+            revenueCollected: 7000,
+            netProfit: 5000,
+            totalInvoiced: 9000,
+            totalExpenses: 2000,
+            expiringMemberships: 0,
+            memberGrowthPct: 0,
+            todayCheckins: 1,
+          ),
+          members: [
+            Member(
+              id: 2,
+              memberId: 'GS-2',
+              name: 'Ramesh Gupta',
+              mobile: '7400566414',
+              status: 'Active',
+              membershipName: 'Super Master Premium',
+              dueAmount: 2000,
+            ),
+          ],
+          memberGrowthPct: 0,
+          todayCheckins: 1,
+        );
+        expect(csv, contains('GymStack Executive Report'));
+        expect(csv, contains('Technets'));
+        expect(csv, contains('Ramesh Gupta'));
+        expect(csv, contains('GS-2'));
+      },
+    );
+
+    testWidgets(
+      'MembershipsTab Add Plan, StoreTab Add Product, OwnerAttendance 0 Today, and Back Navigation work cleanly',
+      (WidgetTester tester) async {
+        // 1. Custom Membership Plan creation flow & Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: MembershipsTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Add Plan'), findsOneWidget);
+        await tester.tap(find.text('Add Plan'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MembershipPlanEditorScreen), findsOneWidget);
+        expect(find.text('Plan Name *'), findsOneWidget);
+        expect(find.text('Price (₹ INR) *'), findsOneWidget);
+        expect(find.text('Duration / Validity (Months) *'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
+
+        // 2. POS Store Catalog Add Product flow matching website fields & Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('store_tab_test'),
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: StoreTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Add Product'), findsOneWidget);
+        await tester.tap(find.text('Add Product'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductEditorScreen), findsOneWidget);
+        expect(find.text('Product Name *'), findsOneWidget);
+        expect(find.text('Category *'), findsOneWidget);
+        expect(find.text('Low Stock Alert Threshold'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
+
+        // 3. Attendance screen defaults cleanly to 0 Today + explicit Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('attendance_zero_test'),
+            theme: AppTheme.lightTheme,
+            home: const OwnerAttendanceScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('0 Today'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+
+        // 4. RoleSelectionScreen shows Back button when pushed from another route
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('role_back_test'),
+            theme: AppTheme.lightTheme,
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RoleSelectionScreen(),
+                    ),
+                  ),
+                  child: const Text('OPEN_ROLES'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('OPEN_ROLES'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
       },
     );
   });

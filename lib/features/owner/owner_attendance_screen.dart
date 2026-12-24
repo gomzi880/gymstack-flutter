@@ -41,18 +41,23 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
     setState(() => _loading = true);
     try {
       final members = await ApiService.instance.getAllMembers();
+      final validMemberIds = members.map((m) => m.id).toSet();
       final checkedIds = <int>{};
-      try {
-        final todayLogs = await ApiService.instance.getTodayCheckIns();
-        for (final entry in todayLogs) {
-          final status = entry['status']?.toString().toLowerCase() ?? '';
-          if (status == 'allowed') {
-            final mid = (entry['member_id'] as num?)?.toInt();
-            if (mid != null) checkedIds.add(mid);
+      if (validMemberIds.isNotEmpty) {
+        try {
+          final todayLogs = await ApiService.instance.getTodayCheckIns();
+          for (final entry in todayLogs) {
+            final status = entry['status']?.toString().toLowerCase() ?? '';
+            if (status == 'allowed') {
+              final mid = (entry['member_id'] as num?)?.toInt();
+              if (mid != null && validMemberIds.contains(mid)) {
+                checkedIds.add(mid);
+              }
+            }
           }
+        } catch (_) {
+          // Check-in logs endpoint may return empty or require fresh data; fail softly.
         }
-      } catch (_) {
-        // Check-in logs endpoint may return empty or require fresh data; fail softly.
       }
       if (!mounted) return;
       setState(() {
@@ -154,6 +159,11 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text('QR & Desk Attendance'),
       ),
       body: RefreshIndicator(

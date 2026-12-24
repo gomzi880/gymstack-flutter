@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../constants/app_constants.dart';
 import '../../data/models/models.dart';
 import 'api_client.dart';
 
@@ -406,8 +407,35 @@ class ApiService {
   }
 
   Future<MembershipPlan> createMembership(MembershipPlan plan) async {
-    final res = await _dio.post('memberships', data: plan.toJson());
+    final res = await _dio.post('memberships', data: {
+      'name': plan.name,
+      'price': plan.price,
+      'duration': plan.durationMonths,
+      if (plan.description != null && plan.description!.isNotEmpty)
+        'description': plan.description,
+    });
     return MembershipPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<MembershipPlan> updateMembership(int id, MembershipPlan plan) async {
+    final res = await _dio.put('memberships/$id', data: {
+      'name': plan.name,
+      'price': plan.price,
+      'duration': plan.durationMonths,
+      'description': plan.description ?? '',
+    });
+    return MembershipPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> deleteMembership(int id, {bool confirm = false}) async {
+    final res = await _dio.delete(
+      confirm ? 'memberships/$id?confirm=true' : 'memberships/$id',
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(data, defaultSuccess: true);
+    }
+    return SimpleResponse(success: true);
   }
 
   // --- POS & Store Products ---
@@ -416,6 +444,73 @@ class ApiService {
     final res = await _dio.get('products');
     final list = res.data as List;
     return list.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
+  }
+
+  Future<Product> createProduct({
+    required String name,
+    required String category,
+    required int stock,
+    required double price,
+    int minThreshold = 5,
+    bool isVisibleToMembers = true,
+    String? imageFilePath,
+  }) async {
+    final formData = FormData.fromMap({
+      'name': name,
+      'category': category,
+      'stock': stock,
+      'price': price,
+      'min_threshold': minThreshold,
+      'is_visible_to_members': isVisibleToMembers ? 1 : 0,
+      if (imageFilePath != null && imageFilePath.isNotEmpty)
+        'image': await MultipartFile.fromFile(
+          imageFilePath,
+          filename: imageFilePath.split(RegExp(r'[/\\]')).last,
+        ),
+    });
+    final res = await _dio.post('products', data: formData);
+    return Product.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Product> updateProduct({
+    required int id,
+    required String name,
+    required String category,
+    required int stock,
+    required double price,
+    int minThreshold = 5,
+    bool isVisibleToMembers = true,
+    String? imageFilePath,
+  }) async {
+    final formData = FormData.fromMap({
+      'name': name,
+      'category': category,
+      'stock': stock,
+      'price': price,
+      'min_threshold': minThreshold,
+      'is_visible_to_members': isVisibleToMembers ? 1 : 0,
+      if (imageFilePath != null && imageFilePath.isNotEmpty)
+        'image': await MultipartFile.fromFile(
+          imageFilePath,
+          filename: imageFilePath.split(RegExp(r'[/\\]')).last,
+        ),
+    });
+    final res = await _dio.post('products/$id/update', data: formData);
+    return Product.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Product> updateProductStock(int id, int change) async {
+    final res = await _dio.post('products/$id/update-stock', data: {'change': change});
+    return Product.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> deleteProduct(int id) async {
+    final res = await _dio.delete('products/$id');
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(data, defaultSuccess: true);
+    }
+    return SimpleResponse(success: true);
   }
 
   Future<SimpleResponse> toggleProductVisibility(int id) async {
@@ -454,6 +549,15 @@ class ApiService {
     return WorkoutPlan.fromJson(res.data as Map<String, dynamic>);
   }
 
+  Future<SimpleResponse> deleteWorkout(int id) async {
+    final res = await _dio.delete('workouts/$id');
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(data, defaultSuccess: true);
+    }
+    return SimpleResponse(success: true);
+  }
+
   Future<List<DietPlan>> getDiets() async {
     final res = await _dio.get('diets');
     final list = res.data as List;
@@ -479,6 +583,15 @@ class ApiService {
       'description': diet.description ?? '',
     });
     return DietPlan.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<SimpleResponse> deleteDiet(int id) async {
+    final res = await _dio.delete('diets/$id');
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(data, defaultSuccess: true);
+    }
+    return SimpleResponse(success: true);
   }
 
   // --- Measurements ---
@@ -586,6 +699,34 @@ class ApiService {
       );
     }
     return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<Map<String, String>> getSupportConfig() async {
+    try {
+      final res = await _dio.get(
+        'support-config',
+        options: Options(validateStatus: (s) => s != null && s < 500),
+      );
+      if (res.statusCode == 200 && res.data is Map) {
+        final map = res.data as Map;
+        final email = map['email']?.toString().trim();
+        final whatsapp = map['whatsapp']?.toString().trim();
+        return {
+          'email': (email != null && email.isNotEmpty)
+              ? email
+              : AppConstants.supportEmail,
+          'whatsapp': (whatsapp != null && whatsapp.isNotEmpty)
+              ? whatsapp
+              : AppConstants.supportWhatsAppNumber,
+        };
+      }
+    } catch (_) {
+      // Fallback safely to compiled defaults when offline.
+    }
+    return const {
+      'email': AppConstants.supportEmail,
+      'whatsapp': AppConstants.supportWhatsAppNumber,
+    };
   }
 
   Future<SimpleResponse> submitSupportFeedback(

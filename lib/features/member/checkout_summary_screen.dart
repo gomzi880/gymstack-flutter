@@ -66,6 +66,11 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text('Checkout Summary'),
       ),
       body: AnimatedBuilder(

@@ -77,6 +77,53 @@ class _DietsTabState extends State<DietsTab> {
     }
   }
 
+  Future<void> _confirmAndDeleteDiet(DietPlan diet) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Custom Diet Plan?'),
+        content: Text(
+          "Delete '${diet.name}'? Members currently assigned to this plan will have it cleared.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB42318),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ApiService.instance.deleteDiet(diet.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Custom diet plan deleted.'),
+          backgroundColor: Color(0xFF027A48),
+        ),
+      );
+      _loadDiets();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiService.extractError(e)),
+          backgroundColor: const Color(0xFFB42318),
+        ),
+      );
+    }
+  }
+
   List<DietPlan> get _filteredDiets {
     final sourceList = _allDiets.where((d) {
       if (_activeSourceFilter == 'Default') return d.isMaster;
@@ -449,6 +496,37 @@ class _DietsTabState extends State<DietsTab> {
                                             ),
                                           ),
                                         ),
+                                        if (!diet.isMaster) ...[
+                                          const SizedBox(width: 6),
+                                          SizedBox(
+                                            height: 36,
+                                            child: OutlinedButton(
+                                              onPressed: () =>
+                                                  _confirmAndDeleteDiet(diet),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor:
+                                                    const Color(0xFFB42318),
+                                                backgroundColor:
+                                                    const Color(0xFFFEF3F2),
+                                                side: const BorderSide(
+                                                  color: Color(0xFFFECDCA),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                              ),
+                                              child: const Icon(
+                                                Icons.delete_outline,
+                                                size: 16,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                         const SizedBox(width: 8),
                                         Expanded(
                                           flex: 4,

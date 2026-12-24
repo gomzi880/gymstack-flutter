@@ -361,23 +361,68 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   Widget build(BuildContext context) {
     final isMember = _session.isMember;
+    final isDrawerSubPage = isMember
+        ? _memberTab == _MemberTab.store
+        : (_ownerTab == _OwnerTab.addMember ||
+            _ownerTab == _OwnerTab.store ||
+            _ownerTab == _OwnerTab.workouts ||
+            _ownerTab == _OwnerTab.diets);
+    final isAtHomeTab = isMember
+        ? _memberTab == _MemberTab.dashboard
+        : _ownerTab == _OwnerTab.overview;
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: AppColors.backgroundLight,
-      appBar: AppBar(
-        backgroundColor: AppColors.headerPrimary,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: AppColors.headerPrimary,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.menu, color: Colors.white),
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
+    return WillPopScope(
+      onWillPop: () async {
+        if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+          Navigator.of(context).pop();
+          return false;
+        }
+        if (!isAtHomeTab) {
+          setState(() {
+            if (isMember) {
+              _memberTab = _MemberTab.dashboard;
+            } else {
+              _ownerTab = _OwnerTab.overview;
+            }
+          });
+          return false;
+        }
+        return true;
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.backgroundLight,
+        appBar: AppBar(
+          backgroundColor: AppColors.headerPrimary,
+          foregroundColor: Colors.white,
+          elevation: 2,
+          systemOverlayStyle: const SystemUiOverlayStyle(
+            statusBarColor: AppColors.headerPrimary,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
+          leading: isDrawerSubPage
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  tooltip: 'Back to Dashboard',
+                  onPressed: () {
+                    setState(() {
+                      if (isMember) {
+                        _memberTab = _MemberTab.dashboard;
+                      } else {
+                        _ownerTab = _OwnerTab.overview;
+                      }
+                    });
+                  },
+                )
+              : IconButton(
+                  icon: const Icon(Icons.menu, color: Colors.white),
+                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                ),
         titleSpacing: isMember ? NavigationToolbar.kMiddleSpacing : 4,
         title: isMember
             ? Text(
@@ -893,6 +938,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 ],
         ),
       ),
+    ),
     );
   }
 }

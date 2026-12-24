@@ -338,6 +338,8 @@ class StatsDetails {
   final double totalInvoiced;
   final double totalExpenses;
   final int expiringMemberships;
+  final double memberGrowthPct;
+  final int todayCheckins;
 
   StatsDetails({
     this.totalMembers = 0,
@@ -347,6 +349,8 @@ class StatsDetails {
     this.totalInvoiced = 0.0,
     this.totalExpenses = 0.0,
     this.expiringMemberships = 0,
+    this.memberGrowthPct = 0.0,
+    this.todayCheckins = 0,
   });
 
   factory StatsDetails.fromJson(Map<String, dynamic> json) {
@@ -358,6 +362,8 @@ class StatsDetails {
       totalInvoiced: _toDouble(json['total_invoiced']),
       totalExpenses: _toDouble(json['total_expenses']),
       expiringMemberships: (json['expiring_memberships'] as num?)?.toInt() ?? 0,
+      memberGrowthPct: _toDouble(json['member_growth_pct']),
+      todayCheckins: (json['today_checkins'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -416,6 +422,7 @@ class Product {
   final String? category;
   final double price;
   final int stock;
+  final int minThreshold;
   final String? status;
   final String? description;
   final String? barcode;
@@ -428,6 +435,7 @@ class Product {
     this.category,
     this.price = 0.0,
     this.stock = 0,
+    this.minThreshold = 5,
     this.status,
     this.description,
     this.barcode,
@@ -450,6 +458,7 @@ class Product {
       category: json['category']?.toString(),
       price: _toDouble(json['price']),
       stock: (json['stock'] as num?)?.toInt() ?? 0,
+      minThreshold: (json['min_threshold'] as num?)?.toInt() ?? 5,
       status: json['status']?.toString(),
       description: json['description']?.toString(),
       barcode: json['barcode']?.toString(),

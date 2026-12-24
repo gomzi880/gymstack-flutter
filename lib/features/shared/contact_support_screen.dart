@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/session_service.dart';
+import '../../core/utils/whatsapp_helper.dart';
 
 /// Customer Service & Feedback page accessible from Dashboard & Side Menu.
 /// Sends a copy to support@gymstack.in and a confirmation reply to the owner/sender email.
@@ -29,12 +31,66 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
   ];
 
   String _selectedCategory = _categories.first;
+  String _whatsappNumber = AppConstants.supportWhatsAppNumber;
   bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
     _prefillUserDetails();
+    _loadSupportConfig();
+  }
+
+  Future<void> _loadSupportConfig() async {
+    final cfg = await ApiService.instance.getSupportConfig();
+    if (!mounted) return;
+    final num = cfg['whatsapp'];
+    if (num != null && num.isNotEmpty) {
+      setState(() => _whatsappNumber = num);
+    }
+  }
+
+  Future<void> _openWhatsAppSupport() async {
+    final cleanNumber = _whatsappNumber.trim();
+    if (cleanNumber.isEmpty || cleanNumber.toUpperCase().contains('X')) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Configure Agent WhatsApp Number'),
+          content: Text(
+            'Current WhatsApp support number is a placeholder ($cleanNumber).\n\n'
+            'Update SUPPORT_WHATSAPP_NUMBER in backend .env (or AppConstants.supportWhatsAppNumber) '
+            'with your live agent WhatsApp number to enable instant 1-tap WhatsApp chat.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final senderName = _nameController.text.trim();
+    final gymName = widget.session?.gymName.trim() ?? '';
+    final msg = senderName.isNotEmpty
+        ? 'Hello GymStack Support, I am $senderName${gymName.isNotEmpty ? ' ($gymName)' : ''}. I need help with GymStack.'
+        : AppConstants.supportWhatsAppDefaultMessage;
+
+    final launched = await WhatsAppHelper.sendMessage(
+      phone: cleanNumber,
+      message: msg,
+    );
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open WhatsApp for $cleanNumber.'),
+          backgroundColor: AppColors.errorRed,
+        ),
+      );
+    }
   }
 
   @override
@@ -189,6 +245,11 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text('Contact Customer Service'),
       ),
       body: SingleChildScrollView(
@@ -245,6 +306,73 @@ class _ContactSupportScreenState extends State<ContactSupportScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Get Support on WhatsApp Card
+            Material(
+              color: const Color(0xFFECFDF3),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                onTap: _openWhatsAppSupport,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFA6F4C5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF027A48),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.chat_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Get Support on WhatsApp',
+                              style: TextStyle(
+                                color: Color(0xFF027A48),
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Chat directly with our support agent ($_whatsappNumber)',
+                              style: const TextStyle(
+                                color: Color(0xFF344054),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 18,
+                        color: Color(0xFF027A48),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 16),

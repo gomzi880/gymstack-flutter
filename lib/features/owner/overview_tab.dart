@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/session_service.dart';
 import '../../core/utils/date_utils.dart';
+import '../../core/utils/report_exporter.dart';
 import '../../core/utils/whatsapp_helper.dart';
 import '../../data/models/models.dart';
 import 'member_details_screen.dart';
@@ -44,7 +47,10 @@ class _OverviewTabState extends State<OverviewTab>
   late final Animation<double> _blinkOpacity;
 
   bool _loading = true;
+  bool _exporting = false;
   StatsDetails? _stats;
+  List<Member> _members = [];
+  double _computedGrowthPct = 0.0;
   List<MapEntry<String, int>> _mixEntries = [];
   int _mixTotal = 0;
   List<NotificationItem> _ownerNotifications = [];
@@ -170,8 +176,12 @@ class _OverviewTabState extends State<OverviewTab>
           }
         }
       }
+      final computedGrowth = _resolveMemberGrowthPct(statsRes.stats, members);
+
       setState(() {
         _stats = statsRes.stats;
+        _members = members;
+        _computedGrowthPct = computedGrowth;
         _mixEntries = sorted;
         _mixTotal = plans.length;
         _ownerNotifications = ownerAlerts;
@@ -191,6 +201,237 @@ class _OverviewTabState extends State<OverviewTab>
         ),
       );
     }
+  }
+
+  static double _resolveMemberGrowthPct(
+    StatsDetails? stats,
+    List<Member> members,
+  ) {
+    final total = stats?.totalMembers ?? members.length;
+    if (total <= 0 || members.isEmpty) {
+      return 0.0;
+    }
+    if (stats != null && stats.memberGrowthPct != 0.0) {
+      return stats.memberGrowthPct;
+    }
+
+    final now = DateTime.now();
+    final thisMonthStart = DateTime(now.year, now.month, 1);
+    final prevMonthStart = DateTime(now.year, now.month - 1, 1);
+    int thisMonthCount = 0;
+    int prevMonthCount = 0;
+    for (final m in members) {
+      final raw = m.createdAt;
+      if (raw == null || raw.isEmpty) continue;
+      final dt = DateTime.tryParse(raw);
+      if (dt == null) continue;
+      if (!dt.isBefore(thisMonthStart)) {
+        thisMonthCount++;
+      } else if (!dt.isBefore(prevMonthStart)) {
+        prevMonthCount++;
+      }
+    }
+    if (prevMonthCount == 0) {
+      return thisMonthCount > 0 ? 100.0 : 0.0;
+    }
+    return ((thisMonthCount - prevMonthCount) / prevMonthCount) * 100.0;
+  }
+
+  Future<void> _handleExportReport() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final stats = _stats ?? StatsDetails();
+      final result = await ReportExporter.generateAndSaveReport(
+        gymName: widget.gymName,
+        stats: stats,
+        members: _members,
+        memberGrowthPct: _computedGrowthPct,
+        todayCheckins: stats.todayCheckins > 0
+            ? stats.todayCheckins
+            : stats.activeMembers,
+      );
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      await _showExportReportSheet(result);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not export report: $e'),
+          backgroundColor: AppColors.errorRed,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showExportReportSheet(GeneratedReportResult result) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            24 + MediaQuery.of(sheetCtx).padding.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.successSoftBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.table_chart_outlined,
+                      color: AppColors.successGreen,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Excel CSV Report Ready',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.welcomeTextMain,
+                          ),
+                        ),
+                        Text(
+                          'Format: UTF-8 CSV (Opens in Excel & Google Sheets)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.welcomeTextMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'File: ${result.fileName}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.welcomeTextMain,
+                      ),
+                    ),
+                    if (result.savedFilePath != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Saved to: ${result.savedFilePath}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.welcomeTextMuted,
+                        ),
+                      ),
+                    ],
+                    const Divider(height: 16),
+                    Text(
+                      result.summaryText,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: result.csvContent),
+                        );
+                        if (!mounted) return;
+                        Navigator.of(sheetCtx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Full CSV report copied to clipboard!'),
+                            backgroundColor: AppColors.successGreen,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_all_outlined, size: 17),
+                      label: const Text('Copy CSV'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.welcomeTextMain,
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        final navigator = Navigator.of(sheetCtx);
+                        final subject = Uri.encodeComponent(
+                          'GymStack Report - ${widget.gymName}',
+                        );
+                        final body = Uri.encodeComponent(
+                          '${result.summaryText}\n\n--- CSV DATA ---\n${result.csvContent}',
+                        );
+                        final mailUri = Uri.parse('mailto:?subject=$subject&body=$body');
+                        await launchUrl(
+                          mailUri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                        if (!mounted) return;
+                        navigator.pop();
+                      },
+                      icon: const Icon(Icons.email_outlined, size: 17),
+                      label: const Text('Email Report'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.welcomeTextMain,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -318,13 +559,7 @@ class _OverviewTabState extends State<OverviewTab>
                   child: SizedBox(
                     height: 48,
                     child: OutlinedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Report exported successfully!'),
-                          ),
-                        );
-                      },
+                      onPressed: _exporting ? null : _handleExportReport,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.welcomeTextMain,
                         side: const BorderSide(
@@ -335,10 +570,16 @@ class _OverviewTabState extends State<OverviewTab>
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text(
-                        'Export Report',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
+                      child: _exporting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Export Report',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
                     ),
                   ),
                 ),
@@ -354,7 +595,9 @@ class _OverviewTabState extends State<OverviewTab>
                     title: 'Total Members',
                     value: '$totalMembers',
                     valueSize: 26,
-                    inlineGrowthPill: '+4% vs last mo',
+                    inlineGrowthPill: totalMembers == 0
+                        ? '0% vs last mo'
+                        : '${_computedGrowthPct >= 0 ? '+' : ''}${_computedGrowthPct.toStringAsFixed(0)}% vs last mo',
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -365,8 +608,8 @@ class _OverviewTabState extends State<OverviewTab>
                     valueSize: 26,
                     showActiveNowIndicator: true,
                     activeRatio: totalMembers > 0
-                        ? (activeMembers / totalMembers).clamp(0.15, 1.0)
-                        : 0.72,
+                        ? (activeMembers / totalMembers).clamp(0.0, 1.0)
+                        : 0.0,
                   ),
                 ),
               ],
