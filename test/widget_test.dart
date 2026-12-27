@@ -1334,6 +1334,84 @@ void main() {
           ApiService.extractError(Exception('The image field must be an image.')),
           'The image field must be an image.',
         );
+
+        // 4. Product.fromJson safely parses String numeric fields and visibility flag
+        final strProduct = Product.fromJson({
+          'id': '25',
+          'name': 'sgjgsgs',
+          'category': 'Merchandise',
+          'price': '2222',
+          'stock': '10',
+          'min_threshold': '5',
+          'image_path': 'products/demo.jpg',
+          'is_visible_to_members': '0',
+        });
+        expect(strProduct.id, 25);
+        expect(strProduct.price, 2222.0);
+        expect(strProduct.stock, 10);
+        expect(strProduct.minThreshold, 5);
+        expect(strProduct.isVisible, isFalse);
+        expect(
+          ImageUrlHelper.resolve(strProduct.imagePath),
+          'https://manage.gymstack.in/storage/products/demo.jpg',
+        );
+      },
+    );
+
+    testWidgets(
+      'MemberDetailsScreen displays Top 4 Payment History and opens full list on link tap',
+      (WidgetTester tester) async {
+        final memberWith6Invoices = Member.fromJson({
+          'id': 9,
+          'member_id': 'GS-9',
+          'name': 'Vikram Singh',
+          'mobile': '9876543210',
+          'status': 'Active',
+          'invoices': [
+            {'id': 101, 'date': '2026-07-01', 'amount': 1500, 'paid_amount': 1500, 'balance': 0, 'status': 'Paid', 'payment_mode': 'Cash'},
+            {'id': 102, 'date': '2026-08-01', 'amount': 1500, 'paid_amount': 1500, 'balance': 0, 'status': 'Paid', 'payment_mode': 'UPI'},
+            {'id': 103, 'date': '2026-09-01', 'amount': 1500, 'paid_amount': 1500, 'balance': 0, 'status': 'Paid', 'payment_mode': 'Card'},
+            {'id': 104, 'date': '2026-10-01', 'amount': 1500, 'paid_amount': 1500, 'balance': 0, 'status': 'Paid', 'payment_mode': 'UPI'},
+            {'id': 105, 'date': '2026-11-01', 'amount': 1500, 'paid_amount': 1000, 'balance': 500, 'status': 'Partial', 'payment_mode': 'Cash'},
+            {'id': 106, 'date': '2026-12-01', 'amount': 2000, 'paid_amount': 2000, 'balance': 0, 'status': 'Paid', 'payment_mode': 'GPay'},
+          ],
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: MemberDetailsScreen(
+              memberId: 9,
+              initialMember: memberWith6Invoices,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        await tester.dragUntilVisible(
+          find.text('PAYMENT HISTORY'),
+          find.byType(SingleChildScrollView),
+          const Offset(0, -250),
+        );
+        await tester.pump();
+
+        expect(find.text('PAYMENT HISTORY'), findsOneWidget);
+        expect(find.text('View Full List (6) →'), findsOneWidget);
+        expect(find.textContaining('#INV-106'), findsOneWidget);
+        expect(find.textContaining('#INV-105'), findsOneWidget);
+        expect(find.textContaining('#INV-104'), findsOneWidget);
+        expect(find.textContaining('#INV-103'), findsOneWidget);
+        expect(find.textContaining('#INV-102'), findsNothing);
+        expect(find.textContaining('#INV-101'), findsNothing);
+
+        await tester.tap(find.byKey(const Key('view_full_payment_history_link')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MemberPaymentHistoryScreen), findsOneWidget);
+        expect(find.text('Payment History • Vikram Singh'), findsOneWidget);
+        expect(find.textContaining('#INV-106'), findsOneWidget);
+        expect(find.textContaining('#INV-101'), findsOneWidget);
       },
     );
   });

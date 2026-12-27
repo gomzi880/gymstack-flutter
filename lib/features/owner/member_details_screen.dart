@@ -2729,7 +2729,130 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 08. ACTION GRID (2x4)
+                // 08. PAYMENT HISTORY (Top 4 + View Full List Link)
+                Builder(
+                  builder: (_) {
+                    final sortedInvoices = List<Invoice>.from(invoices)
+                      ..sort((a, b) => b.id.compareTo(a.id));
+                    final topInvoices = sortedInvoices.take(4).toList();
+                    void openFullHistory() {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MemberPaymentHistoryScreen(
+                            memberName: member?.name ?? 'Member',
+                            invoices: sortedInvoices,
+                          ),
+                        ),
+                      );
+                    }
+
+                    return _BentoCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'PAYMENT HISTORY',
+                                  style: TextStyle(
+                                    color: AppColors.welcomeTextMain,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                key: const Key('view_full_payment_history_link'),
+                                onTap: openFullHistory,
+                                borderRadius: BorderRadius.circular(6),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    sortedInvoices.isEmpty
+                                        ? 'View Details →'
+                                        : 'View Full List (${sortedInvoices.length}) →',
+                                    style: const TextStyle(
+                                      color: Color(0xFF027A48),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          if (topInvoices.isEmpty)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.borderLight),
+                              ),
+                              child: const Text(
+                                'No payment transactions recorded yet.',
+                                style: TextStyle(
+                                  color: AppColors.welcomeTextMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            )
+                          else ...[
+                            ...List.generate(topInvoices.length, (i) {
+                              final inv = topInvoices[i];
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: i == topInvoices.length - 1 ? 0 : 8,
+                                ),
+                                child: _PaymentHistoryRow(invoice: inv),
+                              );
+                            }),
+                            if (sortedInvoices.length > 4) ...[
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: TextButton(
+                                  onPressed: openFullHistory,
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: const Color(0xFFF8FAFC),
+                                    foregroundColor: AppColors.welcomeTextMain,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      side: const BorderSide(
+                                        color: AppColors.borderLight,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Show All ${sortedInvoices.length} Payments →',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // 09. ACTION GRID (2x4)
                 _BentoCard(
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -3397,4 +3520,262 @@ class _DialogPlanChoice {
     required this.meta,
     required this.imageUrl,
   });
+}
+
+class _PaymentHistoryRow extends StatelessWidget {
+  final Invoice invoice;
+
+  const _PaymentHistoryRow({required this.invoice});
+
+  @override
+  Widget build(BuildContext context) {
+    final statusRaw = (invoice.status ?? 'Paid').trim();
+    final lower = statusRaw.toLowerCase();
+    final isPaid = lower == 'paid';
+    final isPartial = lower == 'partial';
+
+    final badgeBg = isPaid
+        ? const Color(0xFFECFDF3)
+        : (isPartial ? const Color(0xFFFFFAEB) : const Color(0xFFFEF3F2));
+    final badgeFg = isPaid
+        ? const Color(0xFF027A48)
+        : (isPartial ? const Color(0xFFB54708) : const Color(0xFFB42318));
+
+    final modeLabel = (invoice.paymentMode?.trim().isNotEmpty ?? false)
+        ? invoice.paymentMode!.trim()
+        : 'Cash / Desk';
+    final dateText = AppDateUtils.formatToDDMMYYYY(invoice.date);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              isPaid
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.receipt_long_outlined,
+              size: 18,
+              color: badgeFg,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '#INV-${invoice.id} • $modeLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.welcomeTextMain,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Date: $dateText • Total ${AppDateUtils.formatINR(invoice.amount, decimals: 0)}',
+                  style: const TextStyle(
+                    color: AppColors.welcomeTextMuted,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                AppDateUtils.formatINR(invoice.paidAmount, decimals: 0),
+                style: const TextStyle(
+                  color: AppColors.welcomeTextMain,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  invoice.balance > 0 && !isPaid
+                      ? '$statusRaw (Due ${AppDateUtils.formatINR(invoice.balance, decimals: 0)})'
+                      : statusRaw,
+                  style: TextStyle(
+                    color: badgeFg,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Full-screen chronological Payment History page opened from Member Profile 360.
+class MemberPaymentHistoryScreen extends StatelessWidget {
+  final String memberName;
+  final List<Invoice> invoices;
+
+  const MemberPaymentHistoryScreen({
+    super.key,
+    required this.memberName,
+    required this.invoices,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final totalBilled = invoices.fold<double>(0.0, (s, i) => s + i.amount);
+    final totalPaid = invoices.fold<double>(0.0, (s, i) => s + i.paidAmount);
+    final totalDue = invoices.fold<double>(
+      0.0,
+      (s, i) => s + (i.balance > 0 ? i.balance : 0.0),
+    );
+
+    return Scaffold(
+      backgroundColor: AppColors.backgroundLight,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text('Payment History • $memberName'),
+      ),
+      body: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SummaryPill(
+                    label: 'Total Billed',
+                    value: AppDateUtils.formatINR(totalBilled, decimals: 0),
+                    fg: AppColors.welcomeTextMain,
+                    bg: const Color(0xFFF1F5F9),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SummaryPill(
+                    label: 'Total Paid',
+                    value: AppDateUtils.formatINR(totalPaid, decimals: 0),
+                    fg: const Color(0xFF027A48),
+                    bg: const Color(0xFFECFDF3),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SummaryPill(
+                    label: 'Pending Due',
+                    value: AppDateUtils.formatINR(totalDue, decimals: 0),
+                    fg: totalDue > 0
+                        ? const Color(0xFFB42318)
+                        : const Color(0xFF027A48),
+                    bg: totalDue > 0
+                        ? const Color(0xFFFEF3F2)
+                        : const Color(0xFFECFDF3),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: invoices.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No payment records found for this member.',
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: invoices.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) =>
+                        _PaymentHistoryRow(invoice: invoices[i]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryPill extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color fg;
+  final Color bg;
+
+  const _SummaryPill({
+    required this.label,
+    required this.value,
+    required this.fg,
+    required this.bg,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: Color(0xFF475569),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

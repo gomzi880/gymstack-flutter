@@ -127,7 +127,7 @@ class Invoice {
 
   factory Invoice.fromJson(Map<String, dynamic> json) {
     return Invoice(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _toIntOrNull(json['id']) ?? 0,
       date: json['date']?.toString(),
       amount: _toDouble(json['amount']),
       paidAmount: _toDouble(json['paid_amount']),
@@ -355,15 +355,15 @@ class StatsDetails {
 
   factory StatsDetails.fromJson(Map<String, dynamic> json) {
     return StatsDetails(
-      totalMembers: (json['total_members'] as num?)?.toInt() ?? 0,
-      activeMembers: (json['active_members'] as num?)?.toInt() ?? 0,
+      totalMembers: _toIntOrNull(json['total_members']) ?? 0,
+      activeMembers: _toIntOrNull(json['active_members']) ?? 0,
       revenueCollected: _toDouble(json['revenue_collected']),
       netProfit: _toDouble(json['net_profit']),
       totalInvoiced: _toDouble(json['total_invoiced']),
       totalExpenses: _toDouble(json['total_expenses']),
-      expiringMemberships: (json['expiring_memberships'] as num?)?.toInt() ?? 0,
+      expiringMemberships: _toIntOrNull(json['expiring_memberships']) ?? 0,
       memberGrowthPct: _toDouble(json['member_growth_pct']),
-      todayCheckins: (json['today_checkins'] as num?)?.toInt() ?? 0,
+      todayCheckins: _toIntOrNull(json['today_checkins']) ?? 0,
     );
   }
 }
@@ -411,12 +411,12 @@ class MembershipPlan {
         rawMaster == '1' ||
         parsedGymId == null;
     return MembershipPlan(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _toIntOrNull(json['id']) ?? 0,
       gymId: parsedGymId,
       isMaster: masterFlag,
       name: json['name']?.toString() ?? '',
       price: _toDouble(json['price']),
-      durationMonths: (json['duration'] as num?)?.toInt() ?? 1,
+      durationMonths: _toIntOrNull(json['duration']) ?? 1,
       description: json['description']?.toString(),
     );
   }
@@ -469,12 +469,12 @@ class Product {
 
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _toIntOrNull(json['id']) ?? 0,
       name: json['name']?.toString() ?? '',
       category: json['category']?.toString(),
       price: _toDouble(json['price']),
-      stock: (json['stock'] as num?)?.toInt() ?? 0,
-      minThreshold: (json['min_threshold'] as num?)?.toInt() ?? 5,
+      stock: _toIntOrNull(json['stock']) ?? 0,
+      minThreshold: _toIntOrNull(json['min_threshold']) ?? 5,
       status: json['status']?.toString(),
       description: json['description']?.toString(),
       barcode: json['barcode']?.toString(),

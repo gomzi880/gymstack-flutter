@@ -9,7 +9,13 @@ class ImageUrlHelper {
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return trimmed.replaceFirst('http://localhost:8000', origin);
     }
-    return trimmed.startsWith('/') ? '$origin$trimmed' : '$origin/$trimmed';
+    final clean = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    if (clean.startsWith('storage/') ||
+        clean.startsWith('uploads/') ||
+        clean.startsWith('assets/')) {
+      return '$origin/$clean';
+    }
+    return '$origin/storage/$clean';
   }
 
   static String? resolveLogoUrl(String? path) {
