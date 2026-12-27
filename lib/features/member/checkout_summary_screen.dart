@@ -42,6 +42,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                 ? 'Your product purchase request has been sent to the gym owner as a notification!'
                 : 'Could not submit product request.'),
         isSuccess: res.success,
+        fullScreen: true,
       );
       if (res.success && mounted) {
         Navigator.of(context).pop();
@@ -57,6 +58,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           fallback: 'Unable to send request right now.',
         ),
         isSuccess: false,
+        fullScreen: true,
       );
     }
   }

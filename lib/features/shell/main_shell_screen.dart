@@ -8,11 +8,14 @@ import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
 import '../owner/gym_profile_screen.dart';
 import '../shared/contact_support_screen.dart';
+import '../shared/member_payment_history_screen.dart';
 import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/gym_logo_avatar.dart';
+import '../member/member_attendance_calendar_screen.dart';
 import '../member/member_checkin_tab.dart';
 import '../member/member_dashboard_tab.dart';
 import '../member/member_diet_tab.dart';
+import '../member/member_order_history_screen.dart';
 import '../member/member_store_tab.dart';
 import '../member/member_workout_tab.dart';
 import '../owner/add_member_tab.dart';
@@ -216,7 +219,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         case _MemberTab.diet:
           return 'My Diet Plan';
         case _MemberTab.store:
-          return 'Order Supplements';
+          return 'Online Store';
       }
     } else {
       switch (_ownerTab) {
@@ -559,7 +562,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isMember ? 'GymStack' : _session.gymName,
+                              _session.gymName.trim().isNotEmpty
+                                  ? _session.gymName
+                                  : 'GymStack',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -605,12 +610,38 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   children: isMember
                       ? [
                           _DrawerItem(
+                            icon: Icons.dashboard_outlined,
+                            label: 'Member Dashboard',
+                            selected: _memberTab == _MemberTab.dashboard,
+                            onTap: () {
+                              Navigator.pop(context);
+                              setState(() => _memberTab = _MemberTab.dashboard);
+                            },
+                          ),
+                          _DrawerItem(
                             icon: Icons.qr_code_2,
                             label: 'QR Check-in Pass',
                             selected: _memberTab == _MemberTab.checkin,
                             onTap: () {
                               Navigator.pop(context);
                               setState(() => _memberTab = _MemberTab.checkin);
+                            },
+                          ),
+                          _DrawerItem(
+                            icon: Icons.calendar_month_outlined,
+                            label: 'Attendance Calendar',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      MemberAttendanceCalendarScreen(
+                                    memberId: _session.memberId,
+                                    memberName: _session.userName,
+                                  ),
+                                ),
+                              );
                             },
                           ),
                           _DrawerItem(
@@ -633,11 +664,43 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           ),
                           _DrawerItem(
                             icon: Icons.storefront,
-                            label: 'Order Supplements',
+                            label: 'Online Store',
                             selected: _memberTab == _MemberTab.store,
                             onTap: () {
                               Navigator.pop(context);
                               setState(() => _memberTab = _MemberTab.store);
+                            },
+                          ),
+                          _DrawerItem(
+                            icon: Icons.receipt_long_outlined,
+                            label: 'Payment History',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => MemberPaymentHistoryScreen(
+                                    memberName: _session.userName,
+                                    memberId: _session.memberId,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          _DrawerItem(
+                            icon: Icons.shopping_bag_outlined,
+                            label: 'Order History',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => MemberOrderHistoryScreen(
+                                    memberId: _session.memberId,
+                                    memberName: _session.userName,
+                                  ),
+                                ),
+                              );
                             },
                           ),
                           const Divider(color: Color(0x20FFFFFF), height: 8),
@@ -651,15 +714,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ),
-                          _DrawerItem(
-                            icon: Icons.settings_outlined,
-                            label: 'Settings',
-                            selected: _ownerTab == _OwnerTab.settings,
-                            onTap: () {
-                              Navigator.pop(context);
-                              setState(() => _ownerTab = _OwnerTab.settings);
-                            },
                           ),
                           _DrawerItem(
                             icon: Icons.lock_outline,

@@ -102,6 +102,7 @@ class _AmazonProductCardState extends State<AmazonProductCard> {
                 ? 'Your product purchase request has been sent to the gym owner as a notification!'
                 : 'Could not submit product request.'),
         isSuccess: res.success,
+        fullScreen: true,
       );
     } catch (e) {
       if (!mounted) return;
@@ -114,6 +115,7 @@ class _AmazonProductCardState extends State<AmazonProductCard> {
           fallback: 'Unable to send request right now.',
         ),
         isSuccess: false,
+        fullScreen: true,
       );
     }
   }

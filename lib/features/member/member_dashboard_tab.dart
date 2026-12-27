@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
@@ -10,10 +8,12 @@ import '../../core/utils/date_utils.dart';
 import '../../core/utils/html_utils.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../data/models/models.dart';
+import '../shared/member_payment_history_screen.dart';
 import '../shared/widgets/change_password_dialog.dart';
 import '../shared/widgets/need_help_card.dart';
 import '../shared/widgets/plan_details_dialog.dart';
 import 'checkout_summary_screen.dart';
+import 'member_attendance_calendar_screen.dart';
 import 'widgets/product_grid_card.dart';
 
 /// Exact Flutter replica of `tab_member_dashboard.xml`, `item_dashboard_product.xml`,
@@ -65,30 +65,13 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
     ),
   ];
 
-  final Random _random = Random();
-  Timer? _occupancyTimer;
-  int _occupancy = 24;
-
   MemberProfileResponse? _profile;
   List<Product> _products = [];
 
   @override
   void initState() {
     super.initState();
-    _occupancyTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted) return;
-      setState(() {
-        _occupancy += (_random.nextDouble() * 3 - 1).toInt();
-        _occupancy = _occupancy.clamp(15, 85);
-      });
-    });
     _loadDashboard();
-  }
-
-  @override
-  void dispose() {
-    _occupancyTimer?.cancel();
-    super.dispose();
   }
 
   Future<void> _loadDashboard() async {
@@ -97,6 +80,26 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
       final profile = await ApiService.instance.getMemberProfile(widget.memberId);
       if (mounted) {
         setState(() => _profile = profile);
+      }
+
+      // Sync member's real gym name & logo into SessionService for Drawer branding.
+      final fetchedGymName = profile.gym?.name.trim();
+      final fetchedGymLogo = profile.gym?.logo?.trim();
+      if (widget.session != null &&
+          ((fetchedGymName != null && fetchedGymName.isNotEmpty) ||
+              (fetchedGymLogo != null && fetchedGymLogo.isNotEmpty))) {
+        final s = widget.session!;
+        final nextName = (fetchedGymName != null && fetchedGymName.isNotEmpty)
+            ? fetchedGymName
+            : s.gymName;
+        final nextLogo = (fetchedGymLogo != null && fetchedGymLogo.isNotEmpty)
+            ? fetchedGymLogo
+            : s.gymLogoUrl;
+        if (nextName != s.gymName || nextLogo != s.gymLogoUrl) {
+          SessionService.instance.saveSession(
+            s.copyWith(gymName: nextName, gymLogoUrl: nextLogo),
+          );
+        }
       }
 
       final storeList = await ApiService.instance
@@ -120,9 +123,30 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
     final member = _profile?.member;
     final diet = _profile?.dietPlan;
     final workout = _profile?.workoutPlan;
-    final invoices = member?.invoices ?? [];
+    final invoices = List<Invoice>.from(
+      (_profile?.invoices.isNotEmpty ?? false)
+          ? _profile!.invoices
+          : (member?.invoices ?? const <Invoice>[]),
+    )..sort((a, b) => b.id.compareTo(a.id));
+    final topInvoices = invoices.take(4).toList();
+    final checkIns = (_profile?.checkIns.isNotEmpty ?? false)
+        ? _profile!.checkIns
+        : (member?.checkIns ?? const <MemberCheckInRecord>[]);
     final dueAmt = member?.dueAmount ?? 0.0;
     final avatarUrl = ImageUrlHelper.resolve(member?.imagePath);
+    final occupancyPct = _profile?.occupancyPct ?? 0;
+    final gymTitle = (_profile?.gym?.name.trim().isNotEmpty ?? false)
+        ? _profile!.gym!.name.trim()
+        : (widget.session?.gymName.trim().isNotEmpty ?? false
+            ? widget.session!.gymName.trim()
+            : 'My Gym');
+    final memberCode = (member?.memberId?.trim().isNotEmpty ?? false)
+        ? member!.memberId!.trim()
+        : 'GS-${widget.memberId}';
+    final statusLabel =
+        (member?.status?.trim().isNotEmpty ?? false)
+            ? member!.status!.trim().toUpperCase()
+            : 'ACTIVE';
 
     return RefreshIndicator(
       onRefresh: _loadDashboard,
@@ -196,20 +220,20 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                               bottomRight: Radius.circular(16),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.star,
+                              const Icon(
+                                Icons.verified_user_outlined,
                                 size: 10,
                                 color: Colors.white,
                               ),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Text(
-                                'ELITE MEMBER',
-                                style: TextStyle(
+                                statusLabel,
+                                style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 8,
+                                  fontSize: 8.5,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -226,9 +250,11 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Powerhouse Training Level 4',
-                          style: TextStyle(
+                        Text(
+                          '$gymTitle • $memberCode',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
                             color: AppColors.accentBlue,
                             fontSize: 12,
                           ),
@@ -257,7 +283,7 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                           borderRadius: BorderRadius.circular(24),
                         ),
                         child: Text(
-                          '$_occupancy%',
+                          '$occupancyPct%',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
@@ -687,19 +713,90 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
             ),
             const SizedBox(height: 16),
 
-            // Recent Payments Section
+            // Attendance Calendar Shortcut Card
+            _DashboardCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.calendar_month_rounded,
+                      color: Color(0xFF027A48),
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Attendance Calendar',
+                          style: TextStyle(
+                            color: AppColors.textMain,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${checkIns.where((c) => c.status.toLowerCase() == 'allowed').length} check-ins recorded',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => MemberAttendanceCalendarScreen(
+                            memberId: widget.memberId,
+                            memberName:
+                                member?.name ?? widget.initialMemberName,
+                            initialCheckIns: checkIns,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text(
+                      'View Calendar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Payment History Section (Top 4 + View Full List Link)
             _DashboardCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     color: AppColors.sectionHeaderBg,
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Expanded(
+                        const Expanded(
                           child: Text(
-                            'RECENT PAYMENTS',
+                            'PAYMENT HISTORY',
                             style: TextStyle(
                               color: AppColors.primaryBlue,
                               fontSize: 11,
@@ -707,12 +804,36 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                             ),
                           ),
                         ),
-                        Text(
-                          'VIEW ALL',
-                          style: TextStyle(
-                            color: AppColors.warningYellow,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
+                        InkWell(
+                          key: const Key('member_view_all_payments_btn'),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => MemberPaymentHistoryScreen(
+                                  memberName:
+                                      member?.name ?? widget.initialMemberName,
+                                  invoices: invoices,
+                                  memberId: widget.memberId,
+                                ),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              invoices.isEmpty
+                                  ? 'VIEW ALL →'
+                                  : 'VIEW ALL (${invoices.length}) →',
+                              style: const TextStyle(
+                                color: Color(0xFF027A48),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -720,7 +841,7 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                   ),
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: invoices.isEmpty
+                    child: topInvoices.isEmpty
                         ? const Text(
                             'No recent payment records.',
                             style: TextStyle(
@@ -729,97 +850,47 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                             ),
                           )
                         : Column(
-                            children: invoices.map((inv) {
-                              final isPaid =
-                                  (inv.status ?? '').toLowerCase() == 'paid';
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.receiptTintBg,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Icon(
-                                        Icons.receipt_long,
-                                        size: 20,
-                                        color: AppColors.warningYellow,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Text(
-                                            'Membership Fee',
-                                            style: TextStyle(
-                                              color: AppColors.textMain,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            AppDateUtils.formatToDDMMYYYY(
-                                              inv.date,
-                                            ),
-                                            style: const TextStyle(
-                                              color: AppColors.textMuted,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          AppDateUtils.formatINR(inv.amount),
-                                          style: const TextStyle(
-                                            color: AppColors.textMain,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
+                            children: [
+                              ...List.generate(topInvoices.length, (i) {
+                                return Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom:
+                                        i == topInvoices.length - 1 ? 0 : 10,
+                                  ),
+                                  child: PaymentHistoryRowCard(
+                                    invoice: topInvoices[i],
+                                  ),
+                                );
+                              }),
+                              if (invoices.length > 4) ...[
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              MemberPaymentHistoryScreen(
+                                            memberName: member?.name ??
+                                                widget.initialMemberName,
+                                            invoices: invoices,
+                                            memberId: widget.memberId,
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isPaid
-                                                ? AppColors.successGreen
-                                                : AppColors.errorRed,
-                                            borderRadius:
-                                                const BorderRadius.only(
-                                              topLeft: Radius.circular(16),
-                                              bottomLeft: Radius.circular(16),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            (inv.status ?? 'UNPAID')
-                                                .toUpperCase(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 8,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                      );
+                                    },
+                                    child: Text(
+                                      'View Full Payment History (${invoices.length}) →',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              );
-                            }).toList(),
+                              ],
+                            ],
                           ),
                   ),
                 ],

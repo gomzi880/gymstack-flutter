@@ -20,8 +20,11 @@ import 'package:gymstack_flutter/features/auth/login_screen.dart';
 import 'package:gymstack_flutter/features/auth/register_screen.dart';
 import 'package:gymstack_flutter/features/auth/role_selection_screen.dart';
 import 'package:gymstack_flutter/features/auth/welcome_screen.dart';
+import 'package:gymstack_flutter/features/member/member_attendance_calendar_screen.dart';
 import 'package:gymstack_flutter/features/member/member_checkin_tab.dart';
 import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
+import 'package:gymstack_flutter/features/member/member_order_history_screen.dart';
+import 'package:gymstack_flutter/features/member/member_store_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
 import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
@@ -36,6 +39,7 @@ import 'package:gymstack_flutter/features/owner/store_tab.dart';
 import 'package:gymstack_flutter/features/owner/widgets/plan_management_dialogs.dart';
 import 'package:gymstack_flutter/features/owner/workouts_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
+import 'package:gymstack_flutter/features/shared/member_payment_history_screen.dart';
 import 'package:gymstack_flutter/features/shared/widgets/rich_text_editor_field.dart';
 import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
 
@@ -1412,6 +1416,167 @@ void main() {
         expect(find.text('Payment History • Vikram Singh'), findsOneWidget);
         expect(find.textContaining('#INV-106'), findsOneWidget);
         expect(find.textContaining('#INV-101'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Member Login Panel: clean header without static text/timer, Gym Name in Drawer, Online Store filters, Order History & Attendance Calendar',
+      (WidgetTester tester) async {
+        // 1. MemberProfileResponse & MemberOrder parse cleanly
+        final profile = MemberProfileResponse.fromJson({
+          'gym': {'id': 4, 'name': 'Apex Barbell', 'logo': 'storage/logos/a.png'},
+          'occupancy_pct': 35,
+          'today_checkins_count': 7,
+          'total_active_members': 20,
+          'invoices': [
+            {
+              'id': 301,
+              'date': '2026-12-20',
+              'amount': 2000,
+              'paid_amount': 2000,
+              'balance': 0,
+              'status': 'Paid',
+              'payment_mode': 'UPI',
+            },
+          ],
+          'check_ins': [
+            {'id': 1, 'check_in_time': '2026-12-27 07:15:00', 'status': 'Allowed'},
+          ],
+        });
+        expect(profile.gym?.name, 'Apex Barbell');
+        expect(profile.occupancyPct, 35);
+        expect(profile.invoices.length, 1);
+        expect(profile.checkIns.length, 1);
+
+        final order = MemberOrder.fromJson({
+          'id': 55,
+          'items_summary': 'Whey Isolate x1',
+          'total_amount': '2499.00',
+          'status': 'Approved',
+          'created_at': '2026-12-26',
+        });
+        expect(order.id, 55);
+        expect(order.totalAmount, 2499.0);
+        expect(order.status, 'Approved');
+
+        // 2. MemberDashboardTab removes hardcoded ELITE MEMBER & Powerhouse Training Level 4 + timer
+        const memberSession = UserSession(
+          userName: 'Ramesh',
+          userRole: 'member',
+          gymName: 'Apex Barbell',
+          memberId: 0,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(
+              body: MemberDashboardTab(
+                memberId: 0,
+                initialMemberName: 'Ramesh',
+                session: memberSession,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('ELITE MEMBER'), findsNothing);
+        expect(find.textContaining('Powerhouse Training'), findsNothing);
+        expect(find.text('0%'), findsOneWidget);
+        expect(find.text('PAYMENT HISTORY'), findsOneWidget);
+        expect(find.byKey(const Key('member_view_all_payments_btn')), findsOneWidget);
+        expect(find.text('Attendance Calendar'), findsOneWidget);
+
+        // 3. MainShellScreen Drawer shows member's Gym Name + Online Store + Payment History + Order History + Attendance Calendar
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('member_shell_drawer_test'),
+            theme: AppTheme.lightTheme,
+            home: const MainShellScreen(session: memberSession),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Apex Barbell'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Online Store'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Payment History'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Order History'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Attendance Calendar'),
+          ),
+          findsOneWidget,
+        );
+
+        // 4. Online Store shows Search Bar + Price Filters (instead of Supplement Store)
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('online_store_test'),
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: MemberStoreTab(memberId: 0)),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Online Store'), findsOneWidget);
+        expect(find.text('Supplement Store'), findsNothing);
+        expect(find.byKey(const Key('online_store_search_field')), findsOneWidget);
+        expect(find.text('All Prices'), findsOneWidget);
+
+        // 5. Order History & Attendance Calendar screens render cleanly with Back buttons
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('order_history_test'),
+            theme: AppTheme.lightTheme,
+            home: const MemberOrderHistoryScreen(
+              memberId: 0,
+              memberName: 'Ramesh',
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Order History'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('attendance_calendar_test'),
+            theme: AppTheme.lightTheme,
+            home: const MemberAttendanceCalendarScreen(
+              memberId: 0,
+              memberName: 'Ramesh',
+              initialCheckIns: [],
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Attendance Calendar'), findsNWidgets(2));
+        expect(find.text('0 Present'), findsOneWidget);
       },
     );
   });

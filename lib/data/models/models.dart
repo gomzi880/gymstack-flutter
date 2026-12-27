@@ -222,6 +222,8 @@ class Member {
   final List<BodyMeasurement>? bodyMeasurements;
   final WorkoutPlan? workoutPlan;
   final DietPlan? dietPlan;
+  final String? gymName;
+  final String? gymLogo;
 
   Member({
     this.id = 0,
@@ -247,6 +249,8 @@ class Member {
     this.bodyMeasurements,
     this.workoutPlan,
     this.dietPlan,
+    this.gymName,
+    this.gymLogo,
   });
 
   factory Member.fromJson(Map<String, dynamic> json) {
@@ -298,6 +302,8 @@ class Member {
       dietPlan: json['diet_plan'] is Map<String, dynamic>
           ? DietPlan.fromJson(json['diet_plan'] as Map<String, dynamic>)
           : null,
+      gymName: json['gym_name']?.toString(),
+      gymLogo: json['gym_logo']?.toString(),
     );
   }
 }
@@ -691,11 +697,13 @@ class MemberLoginResponse {
   final bool success;
   final String? message;
   final Member? member;
+  final GymDetails? gym;
 
   MemberLoginResponse({
     required this.success,
     this.message,
     this.member,
+    this.gym,
   });
 
   factory MemberLoginResponse.fromJson(Map<String, dynamic> json) {
@@ -705,32 +713,107 @@ class MemberLoginResponse {
       member: json['member'] is Map<String, dynamic>
           ? Member.fromJson(json['member'] as Map<String, dynamic>)
           : null,
+      gym: json['gym'] is Map<String, dynamic>
+          ? GymDetails.fromJson(json['gym'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
 
 class MemberProfileResponse {
+  final GymDetails? gym;
   final Member? member;
   final WorkoutPlan? workoutPlan;
   final DietPlan? dietPlan;
+  final List<Invoice> invoices;
+  final List<MemberCheckInRecord> checkIns;
+  final int occupancyPct;
+  final int todayCheckinsCount;
+  final int totalActiveMembers;
 
   MemberProfileResponse({
+    this.gym,
     this.member,
     this.workoutPlan,
     this.dietPlan,
+    this.invoices = const [],
+    this.checkIns = const [],
+    this.occupancyPct = 0,
+    this.todayCheckinsCount = 0,
+    this.totalActiveMembers = 0,
   });
 
   factory MemberProfileResponse.fromJson(Map<String, dynamic> json) {
+    final parsedMember = json['member'] is Map<String, dynamic>
+        ? Member.fromJson(json['member'] as Map<String, dynamic>)
+        : null;
+    final rawInvoices = json['invoices'] as List?;
+    final topInvoices = rawInvoices
+            ?.whereType<Map>()
+            .map((e) => Invoice.fromJson(Map<String, dynamic>.from(e)))
+            .toList() ??
+        [];
+    final resolvedInvoices = topInvoices.isNotEmpty
+        ? topInvoices
+        : (parsedMember?.invoices ?? const <Invoice>[]);
+
+    final rawCheckIns =
+        (json['check_ins'] as List?) ?? (json['checkIns'] as List?);
+    final topCheckIns = rawCheckIns
+            ?.whereType<Map>()
+            .map((e) =>
+                MemberCheckInRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList() ??
+        [];
+    final resolvedCheckIns = topCheckIns.isNotEmpty
+        ? topCheckIns
+        : (parsedMember?.checkIns ?? const <MemberCheckInRecord>[]);
+
     return MemberProfileResponse(
-      member: json['member'] is Map<String, dynamic>
-          ? Member.fromJson(json['member'] as Map<String, dynamic>)
+      gym: json['gym'] is Map<String, dynamic>
+          ? GymDetails.fromJson(json['gym'] as Map<String, dynamic>)
           : null,
+      member: parsedMember,
       workoutPlan: json['workout_plan'] is Map<String, dynamic>
           ? WorkoutPlan.fromJson(json['workout_plan'] as Map<String, dynamic>)
           : null,
       dietPlan: json['diet_plan'] is Map<String, dynamic>
           ? DietPlan.fromJson(json['diet_plan'] as Map<String, dynamic>)
           : null,
+      invoices: resolvedInvoices,
+      checkIns: resolvedCheckIns,
+      occupancyPct: _toIntOrNull(json['occupancy_pct']) ?? 0,
+      todayCheckinsCount: _toIntOrNull(json['today_checkins_count']) ?? 0,
+      totalActiveMembers: _toIntOrNull(json['total_active_members']) ?? 0,
+    );
+  }
+}
+
+class MemberOrder {
+  final int id;
+  final String itemsSummary;
+  final double totalAmount;
+  final String status;
+  final String? createdAt;
+  final String? updatedAt;
+
+  MemberOrder({
+    this.id = 0,
+    this.itemsSummary = '',
+    this.totalAmount = 0.0,
+    this.status = 'Pending',
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory MemberOrder.fromJson(Map<String, dynamic> json) {
+    return MemberOrder(
+      id: _toIntOrNull(json['id']) ?? 0,
+      itemsSummary: json['items_summary']?.toString() ?? '',
+      totalAmount: _toDouble(json['total_amount']),
+      status: json['status']?.toString() ?? 'Pending',
+      createdAt: json['created_at']?.toString(),
+      updatedAt: json['updated_at']?.toString(),
     );
   }
 }

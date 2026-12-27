@@ -707,6 +707,18 @@ class ApiService {
     return list.whereType<Map<String, dynamic>>().map(Product.fromJson).toList();
   }
 
+  Future<List<MemberOrder>> getMemberOrders(int memberId) async {
+    final res = await _dio.get('member-portal/orders/$memberId');
+    final raw = res.data;
+    final list = raw is List
+        ? raw
+        : (raw is Map && raw['data'] is List ? raw['data'] as List : const []);
+    return list
+        .whereType<Map>()
+        .map((e) => MemberOrder.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   Future<List<NotificationItem>> getOwnerNotifications({bool includeRead = false}) async {
     final res = await _dio.get(
       includeRead ? 'notifications?all=1' : 'notifications',

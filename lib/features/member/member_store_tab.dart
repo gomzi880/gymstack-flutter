@@ -6,7 +6,7 @@ import '../../data/models/models.dart';
 import 'checkout_summary_screen.dart';
 import 'widgets/product_grid_card.dart';
 
-/// Amazon-style 2-column supplement & essentials catalog for members.
+/// Amazon-style 2-column Online Store catalog for members with search & category/price filters.
 class MemberStoreTab extends StatefulWidget {
   final int memberId;
 
@@ -17,13 +17,31 @@ class MemberStoreTab extends StatefulWidget {
 }
 
 class _MemberStoreTabState extends State<MemberStoreTab> {
+  static const List<String> _priceFilters = [
+    'All Prices',
+    'Under ₹500',
+    '₹500 - ₹1,500',
+    '₹1,500 - ₹3,000',
+    'Above ₹3,000',
+  ];
+
+  final TextEditingController _searchCtrl = TextEditingController();
   List<Product> _products = [];
+  String _searchQuery = '';
+  String _selectedCategory = 'All';
+  String _selectedPriceFilter = 'All Prices';
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _loadStore();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadStore() async {
@@ -48,8 +66,60 @@ class _MemberStoreTabState extends State<MemberStoreTab> {
     }
   }
 
+  List<String> get _availableCategories {
+    final cats = <String>{};
+    for (final p in _products) {
+      final c = p.category?.trim();
+      if (c != null && c.isNotEmpty) {
+        cats.add(c);
+      }
+    }
+    return ['All', ...cats.toList()..sort()];
+  }
+
+  bool _matchesPrice(double price) {
+    switch (_selectedPriceFilter) {
+      case 'Under ₹500':
+        return price < 500;
+      case '₹500 - ₹1,500':
+        return price >= 500 && price <= 1500;
+      case '₹1,500 - ₹3,000':
+        return price > 1500 && price <= 3000;
+      case 'Above ₹3,000':
+        return price > 3000;
+      default:
+        return true;
+    }
+  }
+
+  List<Product> get _filteredProducts {
+    final q = _searchQuery.trim().toLowerCase();
+    return _products.where((p) {
+      if (_selectedCategory != 'All' &&
+          (p.category ?? '').trim().toLowerCase() !=
+              _selectedCategory.toLowerCase()) {
+        return false;
+      }
+      if (!_matchesPrice(p.price)) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final nameMatch = p.name.toLowerCase().contains(q);
+        final catMatch = (p.category ?? '').toLowerCase().contains(q);
+        if (!nameMatch && !catMatch) return false;
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filtered = _filteredProducts;
+    final categories = _availableCategories;
+    final hasActiveFilters = _searchQuery.trim().isNotEmpty ||
+        _selectedCategory != 'All' ||
+        _selectedPriceFilter != 'All Prices';
+
     return Column(
       children: [
         Expanded(
@@ -65,7 +135,7 @@ class _MemberStoreTabState extends State<MemberStoreTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Supplement Store',
+                            'Online Store',
                             style: TextStyle(
                               color: AppColors.textMain,
                               fontSize: 22,
@@ -74,7 +144,7 @@ class _MemberStoreTabState extends State<MemberStoreTab> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Tap a product for details or send a direct request',
+                            'Search products, filter by category or price, and order',
                             style: TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 12,
@@ -134,7 +204,106 @@ class _MemberStoreTabState extends State<MemberStoreTab> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                // Search Bar (Product Name or Category)
+                TextField(
+                  key: const Key('online_store_search_field'),
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search by product name or category...',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // Category & Price Filters
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ...categories.map((cat) {
+                        final selected = _selectedCategory == cat;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(cat),
+                            selected: selected,
+                            selectedColor: AppColors.welcomeTextMain,
+                            labelStyle: TextStyle(
+                              color:
+                                  selected ? Colors.white : AppColors.textMain,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedCategory = cat),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ..._priceFilters.map((pf) {
+                        final selected = _selectedPriceFilter == pf;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(pf),
+                            selected: selected,
+                            selectedColor: const Color(0xFF027A48),
+                            labelStyle: TextStyle(
+                              color:
+                                  selected ? Colors.white : AppColors.textMain,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedPriceFilter = pf),
+                          ),
+                        );
+                      }),
+                      if (hasActiveFilters)
+                        TextButton(
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() {
+                              _searchQuery = '';
+                              _selectedCategory = 'All';
+                              _selectedPriceFilter = 'All Prices';
+                            });
+                          },
+                          child: const Text(
+                            'Reset Filters',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Expanded(
                   child: _loading
                       ? const Center(
@@ -144,11 +313,36 @@ class _MemberStoreTabState extends State<MemberStoreTab> {
                         )
                       : RefreshIndicator(
                           onRefresh: _loadStore,
-                          child: AmazonProductGrid(
-                            products: _products,
-                            memberId: widget.memberId,
-                            padding: const EdgeInsets.only(bottom: 16),
-                          ),
+                          child: filtered.isEmpty
+                              ? ListView(
+                                  children: [
+                                    const SizedBox(height: 50),
+                                    Center(
+                                      child: Column(
+                                        children: [
+                                          Icon(
+                                            Icons.search_off_rounded,
+                                            size: 42,
+                                            color: Colors.grey.shade400,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          const Text(
+                                            'No matching products found.',
+                                            style: TextStyle(
+                                              color: AppColors.textMain,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : AmazonProductGrid(
+                                  products: filtered,
+                                  memberId: widget.memberId,
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                ),
                         ),
                 ),
               ],

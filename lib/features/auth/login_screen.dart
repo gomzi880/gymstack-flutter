@@ -56,13 +56,22 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _loading = false);
 
         if (res.success && res.member != null) {
+          final resolvedGymName = (res.gym?.name.trim().isNotEmpty ?? false)
+              ? res.gym!.name.trim()
+              : ((res.member!.gymName?.trim().isNotEmpty ?? false)
+                  ? res.member!.gymName!.trim()
+                  : 'GymStack');
+          final resolvedGymLogo = (res.gym?.logo?.trim().isNotEmpty ?? false)
+              ? res.gym!.logo!.trim()
+              : res.member!.gymLogo;
           final session = UserSession(
             authToken: null,
             userName: res.member!.name.isNotEmpty ? res.member!.name : 'Member',
             userRole: 'member',
-            gymName: 'GymStack',
+            gymName: resolvedGymName,
             memberId: res.member!.id,
             loginIdentifier: identifier,
+            gymLogoUrl: resolvedGymLogo,
           );
           await SessionService.instance.saveSession(session);
           if (!mounted) return;

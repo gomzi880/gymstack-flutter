@@ -5,7 +5,9 @@ import '../../core/network/api_service.dart';
 import '../../core/services/local_notification_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/utils/date_utils.dart';
+import '../../data/models/models.dart';
 import '../shared/widgets/status_alert_dialog.dart';
+import 'member_attendance_calendar_screen.dart';
 
 /// Exact Flutter replica of `tab_member_checkin.xml` and `MainActivity.showMemberCheckinTab()`.
 class MemberCheckinTab extends StatefulWidget {
@@ -32,6 +34,7 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
       "Verify your GPS location to mark today's check-in attendance.";
   bool _markingAttendance = false;
   bool _permissionPermanentlyDenied = false;
+  List<MemberCheckInRecord> _checkIns = [];
 
   @override
   void initState() {
@@ -76,7 +79,9 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
           message:
               'Geo-fenced check-in successful! Your attendance has been logged.$distStr',
           isSuccess: true,
+          fullScreen: true,
         );
+        _loadCheckinDetails();
         try {
           await LocalNotificationService.instance.showAlertNotification(
             title: 'Attendance Marked',
@@ -98,6 +103,7 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
           title: 'Geo-Fence Denied',
           message: displayMsg,
           isSuccess: false,
+          fullScreen: true,
         );
       }
     } on LocationServiceException catch (e) {
@@ -140,6 +146,9 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
 
       setState(() {
         _dueAmount = dueAmt;
+        _checkIns = profile.checkIns.isNotEmpty
+            ? profile.checkIns
+            : (member.checkIns ?? []);
         if (endDateStr != null && endDateStr.isNotEmpty) {
           _endDateText =
               'Valid until: ${AppDateUtils.formatToDDMMYYYY(endDateStr)}';
@@ -410,6 +419,8 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+            MemberAttendanceCalendarCard(checkIns: _checkIns),
           ],
         ),
       ),

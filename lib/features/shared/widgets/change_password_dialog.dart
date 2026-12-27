@@ -5,16 +5,17 @@ import '../../../core/services/session_service.dart';
 import '../../../core/utils/password_strength.dart';
 import 'status_alert_dialog.dart';
 
-/// Prompts for previous password verification, shows live password strength,
-/// and persists the updated password to the live backend database.
+/// Opens a full-screen Change Password page with previous password verification,
+/// live password strength meter, and database persistence.
 Future<void> showChangePasswordDialog(
   BuildContext context, {
   required UserSession session,
 }) async {
-  final resMessage = await showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _ChangePasswordDialog(session: session),
+  final resMessage = await Navigator.of(context).push<String>(
+    MaterialPageRoute<String>(
+      fullscreenDialog: true,
+      builder: (_) => _ChangePasswordDialog(session: session),
+    ),
   );
 
   if (resMessage != null && context.mounted) {
@@ -23,6 +24,7 @@ Future<void> showChangePasswordDialog(
       title: 'Password Updated',
       message: resMessage,
       isSuccess: true,
+      fullScreen: session.isMember,
     );
   }
 }
@@ -130,17 +132,25 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     final strength = evaluatePasswordStrength(_newController.text);
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceWhite,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.borderLight),
+    return Scaffold(
+      backgroundColor: AppColors.backgroundLight,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          tooltip: 'Back',
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
         ),
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
+        title: const Text('Change Password'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.borderLight),
+          ),
+          padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,10 +176,10 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Change Password',
+                          'Account Password Security',
                           style: TextStyle(
                             color: AppColors.textMain,
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -184,11 +194,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    onPressed:
-                        _submitting ? null : () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close, color: AppColors.textMuted),
                   ),
                 ],
               ),
