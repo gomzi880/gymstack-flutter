@@ -23,6 +23,7 @@ jobs:
       - name: Install dependencies (fresh lock for CI Flutter SDK)
         run: |
           rm -f pubspec.lock
+          flutter pub add firebase_core firebase_messaging
           flutter pub get
 
       - name: Run static analysis & tests
@@ -31,7 +32,11 @@ jobs:
           flutter test
 
       - name: Configure iOS project & CocoaPods
-        run: flutter build ios --release --no-codesign --config-only
+        run: |
+          flutter build ios --release --no-codesign --config-only
+          if [ -f ios/Pods/Pods.xcodeproj/project.pbxproj ]; then
+            sed -i '' 's/-GCC_WARN_INHIBIT_ALL_WARNINGS//g' ios/Pods/Pods.xcodeproj/project.pbxproj
+          fi
 
       - name: Build unsigned Runner.app via xcodebuild
         run: |
@@ -42,7 +47,9 @@ jobs:
             -derivedDataPath build/ios/DerivedData \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES \
+            GCC_TREAT_WARNINGS_AS_ERRORS=NO
 
       - name: Package unsigned IPA for Sideloadly / AltStore
         run: |
