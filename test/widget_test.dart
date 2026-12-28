@@ -235,6 +235,14 @@ void main() {
       expect(find.text('GPS Geo-Fencing Attendance'), findsOneWidget);
       expect(find.text('Mark Attendance via GPS'), findsOneWidget);
       expect(find.text('My Check-in Pass'), findsOneWidget);
+      expect(find.byKey(const Key('refresh_qr_btn')), findsOneWidget);
+      expect(find.byKey(const Key('qr_countdown_text')), findsOneWidget);
+
+      final encoded = MemberCheckinTab.buildQrPayload(
+        memberId: 42,
+        timestampSeconds: 1700000000,
+      );
+      expect(encoded, 'eyJpZCI6NDIsInRpbWVzdGFtcCI6MTcwMDAwMDAwMH0=');
     });
 
     test('evaluatePasswordStrength scores Weak, Fair, Good, and Strong tiers',

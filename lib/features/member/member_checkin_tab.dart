@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
@@ -20,11 +23,24 @@ class MemberCheckinTab extends StatefulWidget {
     required this.userName,
   });
 
+  /// Builds the exact base64 JSON QR payload expected by `CheckInController::verifyQr`.
+  static String buildQrPayload({
+    required int memberId,
+    int? timestampSeconds,
+  }) {
+    final ts =
+        timestampSeconds ?? (DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    final rawJson = jsonEncode({'id': memberId, 'timestamp': ts});
+    return base64Encode(utf8.encode(rawJson));
+  }
+
   @override
   State<MemberCheckinTab> createState() => _MemberCheckinTabState();
 }
 
 class _MemberCheckinTabState extends State<MemberCheckinTab> {
+  static const int _qrRefreshIntervalSeconds = 30;
+
   double _dueAmount = 0.0;
   String _daysRemainingText = 'Fetching validity...';
   Color _daysBadgeBg = AppColors.accentBlue;
@@ -36,10 +52,49 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
   bool _permissionPermanentlyDenied = false;
   List<MemberCheckInRecord> _checkIns = [];
 
+  int _resolvedMemberId = 0;
+  String _qrPayload = '';
+  int _qrSecondsLeft = _qrRefreshIntervalSeconds;
+  Timer? _qrTicker;
+
   @override
   void initState() {
     super.initState();
+    _resolvedMemberId = widget.memberId;
+    _regenerateQrPayload(resetTimer: false);
+    _startQrTicker();
     _loadCheckinDetails();
+  }
+
+  @override
+  void dispose() {
+    _qrTicker?.cancel();
+    super.dispose();
+  }
+
+  void _startQrTicker() {
+    _qrTicker?.cancel();
+    _qrTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_qrSecondsLeft <= 1) {
+        _regenerateQrPayload(resetTimer: false);
+      } else {
+        setState(() => _qrSecondsLeft--);
+      }
+    });
+  }
+
+  void _regenerateQrPayload({bool resetTimer = true}) {
+    final id = _resolvedMemberId > 0 ? _resolvedMemberId : widget.memberId;
+    final nextPayload = MemberCheckinTab.buildQrPayload(memberId: id);
+    if (!mounted) return;
+    setState(() {
+      _qrPayload = nextPayload;
+      _qrSecondsLeft = _qrRefreshIntervalSeconds;
+    });
+    if (resetTimer) {
+      _startQrTicker();
+    }
   }
 
   Future<void> _markGeoAttendance() async {
@@ -132,6 +187,7 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
   }
 
   Future<void> _loadCheckinDetails() async {
+    _regenerateQrPayload();
     if (widget.memberId <= 0) return;
     try {
       // Use member-portal/profile first so it works cleanly for member sessions
@@ -143,8 +199,14 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
       final dueAmt = member.dueAmount ?? 0.0;
       final endDateStr = member.membershipEndDate;
       final diffDays = AppDateUtils.daysUntil(endDateStr);
+      final resolvedId = member.id > 0 ? member.id : widget.memberId;
 
       setState(() {
+        if (resolvedId != _resolvedMemberId) {
+          _resolvedMemberId = resolvedId;
+          _qrPayload = MemberCheckinTab.buildQrPayload(memberId: resolvedId);
+          _qrSecondsLeft = _qrRefreshIntervalSeconds;
+        }
         _dueAmount = dueAmt;
         _checkIns = profile.checkIns.isNotEmpty
             ? profile.checkIns
@@ -360,12 +422,98 @@ class _MemberCheckinTabState extends State<MemberCheckinTab> {
                 children: [
                   const SizedBox(height: 16),
                   QrImageView(
-                    data: 'GS-MEMBER-${widget.userName}',
+                    key: ValueKey(_qrPayload),
+                    data: _qrPayload,
                     version: QrVersions.auto,
                     size: 200,
                     backgroundColor: Colors.white,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.successSoftBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.successSoftBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.sync_rounded,
+                          size: 14,
+                          color: AppColors.successGreen,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Refreshing QR in ${_qrSecondsLeft}s',
+                          key: const Key('qr_countdown_text'),
+                          style: const TextStyle(
+                            color: AppColors.successGreen,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('refresh_qr_btn'),
+                        onPressed: () {
+                          _regenerateQrPayload();
+                          _loadCheckinDetails();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryBlue,
+                          side: const BorderSide(color: AppColors.borderLight),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text(
+                          'Refresh QR',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: _qrPayload),
+                          );
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('QR pass token copied to clipboard'),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textMuted,
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text(
+                          'Copy Token',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Text(
                     'Member Name: ${widget.userName}',
                     style: const TextStyle(

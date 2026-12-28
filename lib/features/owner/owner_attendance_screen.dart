@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../data/models/models.dart';
@@ -74,11 +75,21 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
     }
   }
 
-  Future<void> _verifyQrCode() async {
-    final code = _qrPayloadCtrl.text.trim();
+  Future<void> _openCameraScanner() async {
+    final scannedCode = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const _QrCameraScannerPage()),
+    );
+    if (scannedCode != null && scannedCode.trim().isNotEmpty && mounted) {
+      _qrPayloadCtrl.text = scannedCode.trim();
+      await _verifyQrCode(scannedCode.trim());
+    }
+  }
+
+  Future<void> _verifyQrCode([String? overridePayload]) async {
+    final code = (overridePayload ?? _qrPayloadCtrl.text).trim();
     if (code.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter or paste a Member QR code payload.')),
+        const SnackBar(content: Text('Please scan or paste a Member QR code payload.')),
       );
       return;
     }
@@ -94,6 +105,7 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
         message: res.message ??
             (res.success ? 'Attendance verified successfully.' : 'Invalid or expired QR code.'),
         isSuccess: res.success,
+        fullScreen: true,
       );
       if (res.success) {
         _qrPayloadCtrl.clear();
@@ -107,6 +119,7 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
         title: 'Verification Failed',
         message: ApiService.extractError(e),
         isSuccess: false,
+        fullScreen: true,
       );
     }
   }
@@ -203,17 +216,41 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      "Paste the member's dynamic QR token from their app to verify access & mark attendance.",
+                      "Scan the member's dynamic QR code with your camera, or paste the QR token below.",
                       style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        key: const Key('open_camera_qr_scanner_btn'),
+                        onPressed: _verifyingQr ? null : _openCameraScanner,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.successGreen,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                        label: const Text(
+                          'Scan Member QR with Camera',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _qrPayloadCtrl,
                       decoration: const InputDecoration(
-                        hintText: 'Paste QR pass payload...',
+                        hintText: 'Or paste QR pass payload...',
                         prefixIcon: Icon(Icons.qr_code_2, size: 20),
                       ),
                     ),
@@ -222,7 +259,7 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
                       width: double.infinity,
                       height: 44,
                       child: ElevatedButton.icon(
-                        onPressed: _verifyingQr ? null : _verifyQrCode,
+                        onPressed: _verifyingQr ? null : () => _verifyQrCode(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           foregroundColor: Colors.white,
@@ -418,6 +455,102 @@ class _OwnerAttendanceScreenState extends State<OwnerAttendanceScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _QrCameraScannerPage extends StatefulWidget {
+  const _QrCameraScannerPage();
+
+  @override
+  State<_QrCameraScannerPage> createState() => _QrCameraScannerPageState();
+}
+
+class _QrCameraScannerPageState extends State<_QrCameraScannerPage> {
+  final MobileScannerController _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
+  bool _handled = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_handled) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue?.trim();
+      if (raw != null && raw.isNotEmpty) {
+        _handled = true;
+        Navigator.of(context).pop(raw);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: const Text('Scan Member QR Pass'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flash_on_rounded),
+            tooltip: 'Toggle Flash',
+            onPressed: () => _controller.toggleTorch(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.cameraswitch_rounded),
+            tooltip: 'Switch Camera',
+            onPressed: () => _controller.switchCamera(),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+          ),
+          Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: AppColors.warningYellow,
+                  width: 3,
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.72),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Align the member QR check-in pass inside the frame to mark attendance automatically.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
