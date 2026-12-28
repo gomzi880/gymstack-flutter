@@ -30,7 +30,9 @@ import '../owner/owner_plans_hub_tab.dart';
 import '../owner/owner_settings_tab.dart';
 import '../owner/pending_dues_screen.dart';
 import '../owner/store_tab.dart';
+import '../owner/trainers_screen.dart';
 import '../owner/workouts_tab.dart';
+import '../trainer/trainer_dashboard_screen.dart';
 
 enum _OwnerTab {
   overview,
@@ -87,11 +89,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
     SessionService.instance.sessionNotifier.addListener(_onSessionChanged);
     PushNotificationService.instance.syncSession(_session);
     _pushSub = PushNotificationService.instance.onForegroundMessage.listen((_) {
-      if (!_session.isMember && mounted) {
+      if (!_session.isMember && !_session.isTrainer && mounted) {
         _refreshOwnerAlerts();
       }
     });
-    if (!_session.isMember) {
+    if (!_session.isMember && !_session.isTrainer) {
       _refreshOwnerAlerts();
       _refreshOwnerBranding();
       _alertPollTimer = Timer.periodic(
@@ -375,6 +377,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_session.isTrainer) {
+      return TrainerDashboardScreen(session: _session);
+    }
     final isMember = _session.isMember;
     final isDrawerSubPage = isMember
         ? _memberTab == _MemberTab.store
@@ -803,6 +808,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
                             onTap: () {
                               Navigator.pop(context);
                               setState(() => _ownerTab = _OwnerTab.addMember);
+                            },
+                          ),
+                          _DrawerItem(
+                            icon: Icons.badge_outlined,
+                            label: 'Trainers & PT Staff',
+                            selected: false,
+                            onTap: () {
+                              Navigator.pop(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const TrainersScreen(),
+                                ),
+                              );
                             },
                           ),
                           _DrawerItem(

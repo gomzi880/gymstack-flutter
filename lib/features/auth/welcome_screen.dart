@@ -351,6 +351,41 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        key: const Key('trainer_login_link'),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(
+                                role: 'trainer',
+                                title: 'Personal Trainer Login',
+                              ),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(
+                          Icons.badge_outlined,
+                          size: 16,
+                          color: AppColors.warningYellow,
+                        ),
+                        label: const Text(
+                          'Trainer Login',
+                          style: TextStyle(
+                            color: AppColors.welcomeTextMain,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 6),
                     ],
                   ),

@@ -312,12 +312,15 @@ class ApiService {
     int memberId, {
     required double amount,
     String paymentMode = 'Cash',
+    int? memberMembershipId,
   }) async {
     final res = await _dio.post(
       'members/$memberId/collect-balance',
       data: {
         'amount': amount,
         'payment_mode': paymentMode,
+        if (memberMembershipId != null)
+          'member_membership_id': memberMembershipId,
       },
       options: Options(validateStatus: (s) => s != null && s < 500),
     );
@@ -411,6 +414,9 @@ class ApiService {
       'name': plan.name,
       'price': plan.price,
       'duration': plan.durationMonths,
+      'plan_type': plan.planType,
+      if (plan.trainerId != null) 'trainer_id': plan.trainerId,
+      if (plan.totalSessions != null) 'total_sessions': plan.totalSessions,
       if (plan.description != null && plan.description!.isNotEmpty)
         'description': plan.description,
     });
@@ -422,6 +428,9 @@ class ApiService {
       'name': plan.name,
       'price': plan.price,
       'duration': plan.durationMonths,
+      'plan_type': plan.planType,
+      if (plan.trainerId != null) 'trainer_id': plan.trainerId,
+      if (plan.totalSessions != null) 'total_sessions': plan.totalSessions,
       'description': plan.description ?? '',
     });
     return MembershipPlan.fromJson(res.data as Map<String, dynamic>);
@@ -848,6 +857,244 @@ class ApiService {
       data: {'token': token},
       options: Options(validateStatus: (s) => s != null && s < 500),
     );
+  }
+
+  // --- Trainers & Personal Training (PT) ---
+
+  Future<List<TrainerProfile>> getTrainers() async {
+    final res = await _dio.get('trainers');
+    final list = res.data as List;
+    return list
+        .whereType<Map>()
+        .map((e) => TrainerProfile.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<TrainerDetailsResponse> getTrainerDetails(int id) async {
+    final res = await _dio.get('trainers/$id');
+    return TrainerDetailsResponse.fromJson(
+      Map<String, dynamic>.from(res.data as Map),
+    );
+  }
+
+  Future<TrainerProfile> createTrainer({
+    required String name,
+    int? age,
+    double? experienceYears,
+    required String mobile,
+    String? email,
+    required String password,
+    required String shiftName,
+    required String shiftTiming,
+    required double commissionPercent,
+    String status = 'ACTIVE',
+    String? photoFilePath,
+  }) async {
+    final map = <String, dynamic>{
+      'name': name,
+      if (age != null) 'age': age.toString(),
+      if (experienceYears != null)
+        'experience_years': experienceYears.toString(),
+      'mobile': mobile,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'password': password,
+      'shift_name': shiftName,
+      'shift_timing': shiftTiming,
+      'commission_percent': commissionPercent.toString(),
+      'status': status,
+    };
+    if (photoFilePath != null && photoFilePath.isNotEmpty) {
+      map['photo'] = await MultipartFile.fromFile(
+        photoFilePath,
+        filename: photoFilePath.split(RegExp(r'[/\\]')).last,
+      );
+    }
+    final res = await _dio.post(
+      'trainers',
+      data: FormData.fromMap(map),
+      options: Options(validateStatus: (s) => s != null && s < 600),
+    );
+    final statusCode = res.statusCode ?? 200;
+    if (statusCode >= 400) {
+      throw Exception(_extractServerMessage(res.data, statusCode));
+    }
+    final dataMap = Map<String, dynamic>.from(res.data as Map);
+    if (dataMap['trainer'] is Map) {
+      return TrainerProfile.fromJson(
+        Map<String, dynamic>.from(dataMap['trainer'] as Map),
+      );
+    }
+    return TrainerProfile.fromJson(dataMap);
+  }
+
+  Future<TrainerProfile> updateTrainer(
+    int id, {
+    required String name,
+    int? age,
+    double? experienceYears,
+    required String mobile,
+    String? email,
+    String? password,
+    required String shiftName,
+    required String shiftTiming,
+    required double commissionPercent,
+    required String status,
+    String? photoFilePath,
+  }) async {
+    final map = <String, dynamic>{
+      '_method': 'PUT',
+      'name': name,
+      if (age != null) 'age': age.toString(),
+      if (experienceYears != null)
+        'experience_years': experienceYears.toString(),
+      'mobile': mobile,
+      if (email != null) 'email': email,
+      if (password != null && password.isNotEmpty) 'password': password,
+      'shift_name': shiftName,
+      'shift_timing': shiftTiming,
+      'commission_percent': commissionPercent.toString(),
+      'status': status,
+    };
+    if (photoFilePath != null && photoFilePath.isNotEmpty) {
+      map['photo'] = await MultipartFile.fromFile(
+        photoFilePath,
+        filename: photoFilePath.split(RegExp(r'[/\\]')).last,
+      );
+    }
+    final res = await _dio.post(
+      'trainers/$id',
+      data: FormData.fromMap(map),
+      options: Options(validateStatus: (s) => s != null && s < 600),
+    );
+    final statusCode = res.statusCode ?? 200;
+    if (statusCode >= 400) {
+      throw Exception(_extractServerMessage(res.data, statusCode));
+    }
+    final dataMap = Map<String, dynamic>.from(res.data as Map);
+    if (dataMap['trainer'] is Map) {
+      return TrainerProfile.fromJson(
+        Map<String, dynamic>.from(dataMap['trainer'] as Map),
+      );
+    }
+    return TrainerProfile.fromJson(dataMap);
+  }
+
+  Future<SimpleResponse> resetTrainerCredentials(
+    int id, {
+    required String mobile,
+    String? email,
+    required String password,
+  }) async {
+    final res = await _dio.post(
+      'trainers/$id/reset-credentials',
+      data: {
+        'mobile': mobile,
+        if (email != null && email.isNotEmpty) 'email': email,
+        'password': password,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  Future<SimpleResponse> deleteTrainer(int id) async {
+    final res = await _dio.delete('trainers/$id');
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(data, defaultSuccess: true);
+    }
+    return SimpleResponse(success: true);
+  }
+
+  Future<SimpleResponse> logPtSession({
+    required int memberId,
+    required int memberMembershipId,
+    int? trainerId,
+    required String sessionDate,
+    required String status,
+    String? notes,
+  }) async {
+    final res = await _dio.post(
+      'pt/sessions',
+      data: {
+        'member_id': memberId,
+        'member_membership_id': memberMembershipId,
+        if (trainerId != null) 'trainer_id': trainerId,
+        'session_date': sessionDate,
+        'status': status,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
+  }
+
+  // --- Trainer Portal APIs ---
+
+  Future<TrainerLoginResponse> trainerLogin(
+    String identifier,
+    String password,
+  ) async {
+    final res = await _dio.post(
+      'trainer-portal/login',
+      data: {
+        'identifier': identifier,
+        'password': password,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if ((res.statusCode ?? 200) >= 400) {
+      throw Exception(_extractServerMessage(data, res.statusCode ?? 401));
+    }
+    return TrainerLoginResponse.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<TrainerDashboardResponse> getTrainerDashboard() async {
+    final res = await _dio.get('trainer-portal/dashboard');
+    return TrainerDashboardResponse.fromJson(
+      Map<String, dynamic>.from(res.data as Map),
+    );
+  }
+
+  Future<SimpleResponse> trainerRecordSession({
+    required int memberMembershipId,
+    required String sessionDate,
+    required String status,
+    String? notes,
+  }) async {
+    final res = await _dio.post(
+      'trainer-portal/sessions',
+      data: {
+        'member_membership_id': memberMembershipId,
+        'session_date': sessionDate,
+        'status': status,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+    final data = res.data;
+    if (data is Map<String, dynamic>) {
+      return SimpleResponse.fromJson(
+        data,
+        defaultSuccess: (res.statusCode ?? 200) < 400,
+      );
+    }
+    return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
   static String _extractServerMessage(dynamic data, int statusCode) {

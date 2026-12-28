@@ -376,6 +376,80 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
             ),
             const SizedBox(height: 16),
 
+            if (_profile?.activePtMembership != null) ...[
+              _DashboardCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.fitness_center_rounded,
+                          size: 20,
+                          color: AppColors.warningYellow,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'PERSONAL TRAINING (PT)',
+                            style: TextStyle(
+                              color: Color(0xFF8A5A08),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF9EC),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFFF4D38A),
+                            ),
+                          ),
+                          child: Text(
+                            _profile!.activePtMembership!.remainingSessions !=
+                                    null
+                                ? '${_profile!.activePtMembership!.remainingSessions} / ${_profile!.activePtMembership!.totalSessions ?? _profile!.activePtMembership!.remainingSessions} Left'
+                                : (_profile!.activePtMembership!.status ??
+                                    'Active'),
+                            style: const TextStyle(
+                              color: Color(0xFF8A5A08),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _profile!.activePtMembership!.planName ?? 'PT Plan',
+                      style: const TextStyle(
+                        color: AppColors.textMain,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Trainer: ${_profile!.activePtMembership!.trainerName ?? 'Assigned'} • Valid until ${AppDateUtils.formatToDDMMYYYY(_profile!.activePtMembership!.endDate)}',
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // Diet Plan Details Card
             _DashboardCard(
               padding: const EdgeInsets.all(20),
@@ -764,6 +838,8 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                             memberName:
                                 member?.name ?? widget.initialMemberName,
                             initialCheckIns: checkIns,
+                            initialPtSessionLogs:
+                                _profile?.ptSessionLogs ?? const [],
                           ),
                         ),
                       );

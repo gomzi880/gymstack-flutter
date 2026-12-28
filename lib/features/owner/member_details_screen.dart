@@ -13,6 +13,8 @@ import '../../core/utils/whatsapp_helper.dart';
 import '../../data/models/models.dart';
 import '../shared/member_payment_history_screen.dart';
 import '../shared/widgets/status_alert_dialog.dart';
+import '../trainer/pt_session_recorder_screen.dart';
+import 'assign_plan_screen.dart';
 
 /// Member Profile 360° screen matching `GYMSTACK — MEMBER PROFILE 360°` specification.
 class MemberDetailsScreen extends StatefulWidget {
@@ -376,7 +378,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     }
   }
 
-  Future<void> _showAssignMembershipDialog() async {
+  Future<void> _openAssignPlanScreen([String initialPlanType = 'GYM']) async {
     if (_membershipPlans.isEmpty) {
       await showStatusAlertDialog(
         context,
@@ -387,181 +389,56 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
       return;
     }
 
-    var selectedPlan = _membershipPlans.first;
-    final startDateCtrl =
-        TextEditingController(text: AppDateUtils.todayDDMMYYYY());
-    final payingCtrl =
-        TextEditingController(text: selectedPlan.price.toInt().toString());
-    const paymentModes = ['Offline', 'UPI', 'Cash', 'Card'];
-    var paymentMode = paymentModes.first;
-
-    final assigned = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            final totalPrice = selectedPlan.price.toInt();
-            final payingInt = int.tryParse(payingCtrl.text.trim()) ?? 0;
-            final pending = (totalPrice - payingInt).clamp(0, totalPrice);
-
-            return AlertDialog(
-              title: const Text('Assign Membership Plan'),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DropdownButtonFormField<MembershipPlan>(
-                        value: selectedPlan,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Select Membership Plan',
-                        ),
-                        items: _membershipPlans
-                            .map(
-                              (p) => DropdownMenuItem(
-                                value: p,
-                                child: Text('${p.name} (₹${p.price.toInt()})'),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            setDialogState(() {
-                              selectedPlan = v;
-                              payingCtrl.text = v.price.toInt().toString();
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Total Plan Price:',
-                        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                      ),
-                      Text(
-                        '₹$totalPrice',
-                        style: const TextStyle(
-                          color: AppColors.textMain,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: startDateCtrl,
-                        readOnly: true,
-                        onTap: () => AppDateUtils.pickDateForController(
-                          ctx,
-                          startDateCtrl,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Start Date (DD-MM-YYYY)',
-                          suffixIcon: Icon(Icons.calendar_today, size: 18),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: payingCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: (_) => setDialogState(() {}),
-                        decoration: const InputDecoration(
-                          labelText: 'Paying Amount (INR)',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Pending Balance Due:',
-                        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                      ),
-                      Text(
-                        '₹$pending',
-                        style: const TextStyle(
-                          color: AppColors.errorRed,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: paymentMode,
-                        decoration:
-                            const InputDecoration(labelText: 'Payment Mode'),
-                        items: paymentModes
-                            .map((m) =>
-                                DropdownMenuItem(value: m, child: Text(m)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => paymentMode = v);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(90, 40),
-                  ),
-                  child: const Text('Assign'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => AssignPlanScreen(
+          memberId: widget.memberId,
+          memberName: _member?.name ?? 'Member',
+          initialPlanType: initialPlanType,
+          plans: _membershipPlans,
+        ),
+      ),
     );
-
-    if (assigned != true || !mounted) return;
-
-    final startDate = startDateCtrl.text.trim();
-    final payingAmt = payingCtrl.text.trim();
-    if (startDate.isEmpty) {
+    if (saved == true && mounted) {
       await showStatusAlertDialog(
         context,
-        title: 'Required Field',
-        message: 'Start Date is required.',
-        isSuccess: false,
-      );
-      return;
-    }
-
-    setState(() => _loading = true);
-    try {
-      await ApiService.instance.assignMembership(widget.memberId, {
-        'membership_id': selectedPlan.id.toString(),
-        'start_date': AppDateUtils.formatToYYYYMMDD(startDate),
-        'paying_amount': payingAmt.isEmpty ? '0' : payingAmt,
-        'payment_mode': paymentMode,
-      });
-      if (!mounted) return;
-      setState(() => _loading = false);
-      await showStatusAlertDialog(
-        context,
-        title: 'Plan Assigned',
-        message: 'Membership plan assigned successfully.',
+        title: initialPlanType == 'PT' ? 'PT Plan Assigned' : 'Plan Assigned',
+        message: 'Plan assigned & billing invoice recorded successfully.',
         isSuccess: true,
         onConfirm: _loadMemberDetails,
       );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      await showStatusAlertDialog(
-        context,
-        title: 'Assignment Failed',
-        message: ApiService.extractError(e),
-        isSuccess: false,
-      );
+    }
+  }
+
+  Future<void> _showAssignMembershipDialog() => _openAssignPlanScreen('GYM');
+
+  Future<void> _openLogPtSession(MemberMembershipRecord ptRecord) async {
+    final sub = TrainerAssignedSub(
+      id: ptRecord.id,
+      memberId: widget.memberId,
+      memberName: _member?.name ?? 'Member',
+      memberMobile: _member?.mobile ?? _member?.phone,
+      planName: ptRecord.planName ?? 'PT Plan',
+      status: ptRecord.status ?? 'Active',
+      startDate: ptRecord.startDate,
+      endDate: ptRecord.endDate,
+      totalSessions: ptRecord.totalSessions,
+      remainingSessions: ptRecord.remainingSessions,
+    );
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PtSessionRecorderScreen(
+          assignedMembers: [sub],
+          initialSubId: sub.id,
+          isTrainerPortal: false,
+          trainerId: ptRecord.trainerId,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      _loadMemberDetails();
     }
   }
 
@@ -1758,10 +1635,14 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     final avatarUrl = ImageUrlHelper.resolve(member?.imagePath);
     final measurements = member?.bodyMeasurements ?? [];
     final invoices = member?.invoices ?? [];
-    final activeMembership =
-        (member?.memberMemberships?.isNotEmpty ?? false)
-            ? member!.memberMemberships!.first
-            : null;
+    final allMemberships = member?.memberMemberships ?? [];
+    final gymMemberships = allMemberships.where((m) => !m.isPt).toList();
+    final ptMemberships = allMemberships.where((m) => m.isPt).toList();
+    final activeMembership = gymMemberships.isNotEmpty
+        ? gymMemberships.first
+        : (allMemberships.isNotEmpty ? allMemberships.first : null);
+    final activePtMembership =
+        ptMemberships.isNotEmpty ? ptMemberships.first : null;
 
     // 1. Attendance Analytics
     final allowedDateKeys = _allowedCheckInDateKeys();
@@ -2332,6 +2213,143 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // 04B. PERSONAL TRAINING (PT) STACKED CARD
+                _BentoCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'PERSONAL TRAINING (PT)',
+                              style: TextStyle(
+                                color: AppColors.welcomeTextMain,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.fitness_center_rounded,
+                            size: 18,
+                            color: AppColors.warningYellow,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (activePtMembership == null)
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'No active Personal Training plan.',
+                                style: TextStyle(
+                                  color: AppColors.welcomeTextMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => _openAssignPlanScreen('PT'),
+                              child: const Text(
+                                'Assign PT Plan',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                activePtMembership.planName ?? 'PT Plan',
+                                style: const TextStyle(
+                                  color: AppColors.welcomeTextMain,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF9EC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFF4D38A),
+                                ),
+                              ),
+                              child: Text(
+                                activePtMembership.remainingSessions != null
+                                    ? '${activePtMembership.remainingSessions} / ${activePtMembership.totalSessions ?? activePtMembership.remainingSessions} Sessions Left'
+                                    : (activePtMembership.status ?? 'Active'),
+                                style: const TextStyle(
+                                  color: Color(0xFF8A5A08),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Trainer: ${activePtMembership.trainerName ?? 'Assigned'} • Valid until: ${AppDateUtils.formatToDDMMYYYY(activePtMembership.endDate)} • PT Balance: ${AppDateUtils.formatINR(activePtMembership.balanceAmount, decimals: 0)}',
+                          style: const TextStyle(
+                            color: AppColors.welcomeTextMuted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  _openLogPtSession(activePtMembership),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.warningYellow,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.playlist_add_check_rounded,
+                                size: 15,
+                              ),
+                              label: const Text(
+                                'Log Session',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
@@ -2970,6 +2988,15 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: _SecondaryActionBtn(
+                          icon: Icons.fitness_center_rounded,
+                          label: 'Assign PT Plan',
+                          onTap: () => _openAssignPlanScreen('PT'),
+                        ),
                       ),
                     ],
                   ),

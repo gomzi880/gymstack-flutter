@@ -26,6 +26,7 @@ import 'package:gymstack_flutter/features/member/member_dashboard_tab.dart';
 import 'package:gymstack_flutter/features/member/member_order_history_screen.dart';
 import 'package:gymstack_flutter/features/member/member_store_tab.dart';
 import 'package:gymstack_flutter/features/member/widgets/product_grid_card.dart';
+import 'package:gymstack_flutter/features/owner/assign_plan_screen.dart';
 import 'package:gymstack_flutter/features/owner/diets_tab.dart';
 import 'package:gymstack_flutter/features/owner/gym_geo_fence_screen.dart';
 import 'package:gymstack_flutter/features/owner/gym_profile_screen.dart';
@@ -36,12 +37,15 @@ import 'package:gymstack_flutter/features/owner/owner_attendance_screen.dart';
 import 'package:gymstack_flutter/features/owner/owner_plans_hub_tab.dart';
 import 'package:gymstack_flutter/features/owner/owner_settings_tab.dart';
 import 'package:gymstack_flutter/features/owner/store_tab.dart';
+import 'package:gymstack_flutter/features/owner/trainers_screen.dart';
 import 'package:gymstack_flutter/features/owner/widgets/plan_management_dialogs.dart';
 import 'package:gymstack_flutter/features/owner/workouts_tab.dart';
 import 'package:gymstack_flutter/features/shared/contact_support_screen.dart';
 import 'package:gymstack_flutter/features/shared/member_payment_history_screen.dart';
 import 'package:gymstack_flutter/features/shared/widgets/rich_text_editor_field.dart';
 import 'package:gymstack_flutter/features/shell/main_shell_screen.dart';
+import 'package:gymstack_flutter/features/trainer/pt_session_recorder_screen.dart';
+import 'package:gymstack_flutter/features/trainer/trainer_dashboard_screen.dart';
 
 void main() {
   group('AppDateUtils', () {
@@ -1585,6 +1589,167 @@ void main() {
         await tester.pump();
         expect(find.text('Attendance Calendar'), findsNWidgets(2));
         expect(find.text('0 Present'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PT plans, Trainer Login, Isolated Trainer Dashboard, Full-screen forms, and Calendar legend',
+      (WidgetTester tester) async {
+        // 1. Models parse PT & Trainer payloads accurately
+        final statsResp = DashboardStatsResponse.fromJson({
+          'stats': {
+            'total_members': 10,
+            'active_members': 8,
+            'revenue_collected': 25000,
+            'monthly_revenue': 15000,
+            'monthly_gym_revenue': 9000,
+            'monthly_pt_revenue': 6000,
+            'pt_alerts_count': 1,
+          },
+          'pt_low_session_alerts': [
+            {
+              'member_membership_id': 11,
+              'member_id': 7,
+              'member_name': 'Rohan Verma',
+              'plan_name': '24-Session PT Pack',
+              'trainer_name': 'Coach Vikram',
+              'remaining_sessions': 2,
+              'total_sessions': 24,
+              'alert_reason': '2 session(s) left',
+            }
+          ],
+        });
+        expect(statsResp.stats?.monthlyGymRevenue, 9000);
+        expect(statsResp.stats?.monthlyPtRevenue, 6000);
+        expect(statsResp.ptLowSessionAlerts.length, 1);
+        expect(statsResp.ptLowSessionAlerts.first.remainingSessions, 2);
+
+        final membRec = MemberMembershipRecord.fromJson({
+          'id': 20,
+          'plan_type': 'PT',
+          'trainer_id': 4,
+          'trainer': {'name': 'Coach Vikram'},
+          'total_sessions': 24,
+          'remaining_sessions': 18,
+          'membership': {'name': '24-Session PT', 'duration': 2, 'plan_type': 'PT'},
+          'status': 'Active',
+        });
+        expect(membRec.isPt, isTrue);
+        expect(membRec.trainerName, 'Coach Vikram');
+        expect(membRec.remainingSessions, 18);
+
+        // 2. WelcomeScreen surfaces clear Trainer Login link
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const WelcomeScreen(),
+          ),
+        );
+        await tester.pump();
+        expect(find.byKey(const Key('trainer_login_link')), findsOneWidget);
+        expect(find.text('Trainer Login'), findsOneWidget);
+
+        // 3. Trainer session uses isolated TrainerDashboardScreen (no Owner revenue)
+        const trainerSession = UserSession(
+          authToken: 'trn-tok',
+          userName: 'Coach Vikram',
+          userRole: 'trainer',
+          gymName: 'Apex Barbell',
+          memberId: 0,
+          trainerId: 4,
+          trainerCode: 'TRN-APX-001',
+          shiftName: 'Morning',
+          shiftTiming: '6:00 AM - 12:00 PM',
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('trainer_shell_test'),
+            theme: AppTheme.lightTheme,
+            home: const MainShellScreen(session: trainerSession),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(TrainerDashboardScreen), findsOneWidget);
+        expect(find.text('MY SHIFT'), findsOneWidget);
+        expect(find.text('Morning'), findsOneWidget);
+        expect(find.text('ASSIGNED PT MEMBERS'), findsOneWidget);
+        expect(find.text('Monthly Revenue'), findsNothing);
+
+        // 4. Full-screen AssignPlanScreen renders GYM & PT toggle + Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: AssignPlanScreen(
+              memberId: 7,
+              memberName: 'Rohan Verma',
+              initialPlanType: 'PT',
+              plans: [
+                MembershipPlan(id: 1, name: 'Gold Gym', price: 2000, durationMonths: 1, planType: 'GYM'),
+                MembershipPlan(id: 2, name: '24-Session PT', price: 8000, durationMonths: 2, planType: 'PT', totalSessions: 24),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Assign PT Plan'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+        expect(find.text('Total PT Sessions (e.g. 12, 24, 36)'), findsOneWidget);
+
+        // 5. Full-screen PtSessionRecorderScreen renders status choices + Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: PtSessionRecorderScreen(
+              assignedMembers: [
+                TrainerAssignedSub(
+                  id: 20,
+                  memberId: 7,
+                  memberName: 'Rohan Verma',
+                  planName: '24-Session PT',
+                  remainingSessions: 18,
+                  totalSessions: 24,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Record PT Session'), findsOneWidget);
+        expect(find.text('COMPLETED'), findsOneWidget);
+        expect(find.text('MISSED'), findsOneWidget);
+        expect(find.text('CANCELLED'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+
+        // 6. MemberAttendanceCalendarCard distinguishes Gym Visit vs PT Session
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: MemberAttendanceCalendarCard(
+                  checkIns: [MemberCheckInRecord(id: 1, checkInTime: '2026-12-28 08:00:00', status: 'Allowed')],
+                  ptSessionLogs: [PtSessionLog(id: 1, sessionDate: '2026-12-28', status: 'COMPLETED')],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Gym Visit'), findsOneWidget);
+        expect(find.text('PT Session'), findsOneWidget);
+
+        // 7. TrainerFormScreen opens full screen with Back button
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const TrainerFormScreen(),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Add New Trainer'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
       },
     );
   });

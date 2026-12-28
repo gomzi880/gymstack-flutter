@@ -75,12 +75,12 @@ class RoleSelectionScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _RoleCard(
                 icon: Icons.badge,
-                title: 'Staff / Trainer',
-                description: 'Track attendance, assign diets, and manage workouts',
+                title: 'Personal Trainer',
+                description: 'View shift, PT members, and record sessions',
                 onTap: () => _navigateToLogin(
                   context,
-                  'staff',
-                  'Staff / Trainer Login',
+                  'trainer',
+                  'Personal Trainer Login',
                 ),
               ),
               const SizedBox(height: 16),

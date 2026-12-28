@@ -533,7 +533,11 @@ class _MembershipPlanEditorScreenState
   late final TextEditingController _nameCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _durationCtrl;
+  late final TextEditingController _sessionsCtrl;
   late final TextEditingController _featuresCtrl;
+  String _planType = 'GYM';
+  List<TrainerProfile> _trainers = [];
+  int? _selectedTrainerId;
   bool _saving = false;
   String? _errorMsg;
 
@@ -543,6 +547,8 @@ class _MembershipPlanEditorScreenState
   void initState() {
     super.initState();
     final e = widget.existing;
+    _planType = e?.planType ?? 'GYM';
+    _selectedTrainerId = e?.trainerId;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _priceCtrl = TextEditingController(
       text: e != null ? e.price.toStringAsFixed(0) : '',
@@ -550,7 +556,22 @@ class _MembershipPlanEditorScreenState
     _durationCtrl = TextEditingController(
       text: e != null ? '${e.durationMonths}' : '1',
     );
+    _sessionsCtrl = TextEditingController(
+      text: e?.totalSessions != null ? '${e!.totalSessions}' : '12',
+    );
     _featuresCtrl = TextEditingController(text: e?.description ?? '');
+    _loadTrainers();
+  }
+
+  Future<void> _loadTrainers() async {
+    try {
+      final list = await ApiService.instance.getTrainers();
+      if (!mounted) return;
+      setState(() {
+        _trainers =
+            list.where((t) => t.status.toUpperCase() == 'ACTIVE').toList();
+      });
+    } catch (_) {}
   }
 
   @override
@@ -558,6 +579,7 @@ class _MembershipPlanEditorScreenState
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _durationCtrl.dispose();
+    _sessionsCtrl.dispose();
     _featuresCtrl.dispose();
     super.dispose();
   }
@@ -567,7 +589,9 @@ class _MembershipPlanEditorScreenState
 
     final name = _nameCtrl.text.trim();
     final price = double.tryParse(_priceCtrl.text.trim()) ?? -1;
-    final duration = int.tryParse(_durationCtrl.text.trim()) ?? 0;
+    final duration = int.tryParse(_durationCtrl.text.trim()) ?? 1;
+    final sessions =
+        _planType == 'PT' ? int.tryParse(_sessionsCtrl.text.trim()) : null;
     final features = _featuresCtrl.text.trim();
 
     if (price < 0 || duration < 1) {
@@ -585,6 +609,9 @@ class _MembershipPlanEditorScreenState
     try {
       final payload = MembershipPlan(
         name: name,
+        planType: _planType,
+        trainerId: _planType == 'PT' ? _selectedTrainerId : null,
+        totalSessions: sessions,
         price: price,
         durationMonths: duration,
         description: features.isEmpty ? null : features,
@@ -655,16 +682,113 @@ class _MembershipPlanEditorScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const SizedBox(
+                                width: double.infinity,
+                                child: Text(
+                                  'Gym Membership (GYM)',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              selected: _planType == 'GYM',
+                              selectedColor: AppColors.welcomeTextMain,
+                              labelStyle: TextStyle(
+                                color: _planType == 'GYM'
+                                    ? Colors.white
+                                    : AppColors.welcomeTextMain,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _planType = 'GYM'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const SizedBox(
+                                width: double.infinity,
+                                child: Text(
+                                  'Personal Training (PT)',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              selected: _planType == 'PT',
+                              selectedColor: AppColors.warningYellow,
+                              labelStyle: TextStyle(
+                                color: _planType == 'PT'
+                                    ? Colors.white
+                                    : AppColors.welcomeTextMain,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _planType = 'PT'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
                       TextFormField(
                         controller: _nameCtrl,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Plan Name *',
-                          hintText: 'e.g., Gold Quarterly, VIP Transformation',
+                          hintText: _planType == 'PT'
+                              ? 'e.g., 24-Session Personal Training'
+                              : 'e.g., Gold Quarterly, VIP Transformation',
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
                             ? 'Plan name is required'
                             : null,
                       ),
+                      if (_planType == 'PT') ...[
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _sessionsCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Total PT Sessions *',
+                            hintText: 'e.g., 12, 24, 36',
+                          ),
+                          validator: (v) {
+                            if (_planType != 'PT') return null;
+                            final s = int.tryParse(v?.trim() ?? '');
+                            if (s == null || s < 1) {
+                              return 'Enter total PT sessions (>= 1)';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_trainers.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          DropdownButtonFormField<int?>(
+                            value: _trainers.any((t) => t.id == _selectedTrainerId)
+                                ? _selectedTrainerId
+                                : null,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Default Trainer (Optional)',
+                            ),
+                            items: [
+                              const DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text('Any Active Trainer'),
+                              ),
+                              ..._trainers.map(
+                                (t) => DropdownMenuItem<int?>(
+                                  value: t.id,
+                                  child: Text('${t.name} (${t.trainerCode})'),
+                                ),
+                              ),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _selectedTrainerId = v),
+                          ),
+                        ],
+                      ],
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _priceCtrl,

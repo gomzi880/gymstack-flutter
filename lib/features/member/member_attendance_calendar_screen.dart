@@ -7,10 +7,12 @@ import '../../data/models/models.dart';
 /// Interactive monthly Attendance Calendar widget for members.
 class MemberAttendanceCalendarCard extends StatefulWidget {
   final List<MemberCheckInRecord> checkIns;
+  final List<PtSessionLog> ptSessionLogs;
 
   const MemberAttendanceCalendarCard({
     super.key,
     required this.checkIns,
+    this.ptSessionLogs = const [],
   });
 
   @override
@@ -45,9 +47,26 @@ class _MemberAttendanceCalendarCardState
     return keys;
   }
 
+  Set<String> get _ptDateKeys {
+    final keys = <String>{};
+    for (final p in widget.ptSessionLogs) {
+      if (p.status.toUpperCase() != 'COMPLETED') continue;
+      final raw = p.sessionDate?.trim();
+      if (raw == null || raw.isEmpty) continue;
+      final dt = DateTime.tryParse(raw);
+      if (dt != null) {
+        keys.add(DateFormat('yyyy-MM-dd').format(dt.toLocal()));
+      } else if (raw.length >= 10) {
+        keys.add(raw.substring(0, 10));
+      }
+    }
+    return keys;
+  }
+
   @override
   Widget build(BuildContext context) {
     final presentKeys = _presentDateKeys;
+    final ptKeys = _ptDateKeys;
     final daysInMonth =
         DateUtils.getDaysInMonth(_visibleMonth.year, _visibleMonth.month);
     // Monday = 1 ... Sunday = 7 -> leading empty cells 0..6
@@ -203,23 +222,28 @@ class _MemberAttendanceCalendarCardState
                   DateTime(_visibleMonth.year, _visibleMonth.month, day);
               final key = DateFormat('yyyy-MM-dd').format(cellDate);
               final isPresent = presentKeys.contains(key);
+              final isPt = ptKeys.contains(key);
               final isToday = key == todayKey;
 
               return Container(
                 decoration: BoxDecoration(
-                  color: isPresent
-                      ? const Color(0xFFECFDF3)
-                      : (isToday
-                          ? const Color(0xFFF1F5F9)
-                          : Colors.white),
+                  color: isPt
+                      ? const Color(0xFFFEF9EC)
+                      : (isPresent
+                          ? const Color(0xFFECFDF3)
+                          : (isToday
+                              ? const Color(0xFFF1F5F9)
+                              : Colors.white)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isPresent
-                        ? const Color(0xFF027A48)
-                        : (isToday
-                            ? AppColors.primaryBlue
-                            : const Color(0xFFE2E8F0)),
-                    width: (isPresent || isToday) ? 1.4 : 0.8,
+                    color: isPt
+                        ? AppColors.warningYellow
+                        : (isPresent
+                            ? const Color(0xFF027A48)
+                            : (isToday
+                                ? AppColors.primaryBlue
+                                : const Color(0xFFE2E8F0))),
+                    width: (isPresent || isPt || isToday) ? 1.4 : 0.8,
                   ),
                 ),
                 child: Stack(
@@ -229,24 +253,45 @@ class _MemberAttendanceCalendarCardState
                       '$day',
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: (isPresent || isToday)
+                        fontWeight: (isPresent || isPt || isToday)
                             ? FontWeight.bold
                             : FontWeight.w500,
-                        color: isPresent
-                            ? const Color(0xFF027A48)
-                            : (isToday
-                                ? AppColors.primaryBlue
-                                : AppColors.textMain),
+                        color: isPt
+                            ? const Color(0xFF8A5A08)
+                            : (isPresent
+                                ? const Color(0xFF027A48)
+                                : (isToday
+                                    ? AppColors.primaryBlue
+                                    : AppColors.textMain)),
                       ),
                     ),
-                    if (isPresent)
-                      const Positioned(
+                    if (isPresent || isPt)
+                      Positioned(
                         right: 3,
                         bottom: 3,
-                        child: Icon(
-                          Icons.check_circle,
-                          size: 10,
-                          color: Color(0xFF027A48),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isPresent)
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF027A48),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            if (isPresent && isPt) const SizedBox(width: 2),
+                            if (isPt)
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.warningYellow,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                   ],
@@ -255,14 +300,20 @@ class _MemberAttendanceCalendarCardState
             },
           ),
           const SizedBox(height: 12),
-          const Row(
+          const Wrap(
+            spacing: 14,
+            runSpacing: 6,
             children: [
               _CalendarLegendDot(
                 color: Color(0xFF027A48),
                 bg: Color(0xFFECFDF3),
-                label: 'Present',
+                label: 'Gym Visit',
               ),
-              SizedBox(width: 14),
+              _CalendarLegendDot(
+                color: AppColors.warningYellow,
+                bg: Color(0xFFFEF9EC),
+                label: 'PT Session',
+              ),
               _CalendarLegendDot(
                 color: AppColors.primaryBlue,
                 bg: Color(0xFFF1F5F9),
@@ -320,12 +371,14 @@ class MemberAttendanceCalendarScreen extends StatefulWidget {
   final int memberId;
   final String memberName;
   final List<MemberCheckInRecord>? initialCheckIns;
+  final List<PtSessionLog>? initialPtSessionLogs;
 
   const MemberAttendanceCalendarScreen({
     super.key,
     required this.memberId,
     required this.memberName,
     this.initialCheckIns,
+    this.initialPtSessionLogs,
   });
 
   @override
@@ -336,12 +389,15 @@ class MemberAttendanceCalendarScreen extends StatefulWidget {
 class _MemberAttendanceCalendarScreenState
     extends State<MemberAttendanceCalendarScreen> {
   List<MemberCheckInRecord> _checkIns = [];
+  List<PtSessionLog> _ptSessionLogs = [];
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
     _checkIns = List<MemberCheckInRecord>.from(widget.initialCheckIns ?? []);
+    _ptSessionLogs =
+        List<PtSessionLog>.from(widget.initialPtSessionLogs ?? []);
     if (widget.initialCheckIns == null && widget.memberId > 0) {
       _loadAttendance();
     }
@@ -358,6 +414,7 @@ class _MemberAttendanceCalendarScreenState
           : (profile.member?.checkIns ?? []);
       setState(() {
         _checkIns = logs;
+        _ptSessionLogs = profile.ptSessionLogs;
         _loading = false;
       });
     } catch (e) {
@@ -440,7 +497,10 @@ class _MemberAttendanceCalendarScreenState
                       ),
                     ),
                     const SizedBox(height: 14),
-                    MemberAttendanceCalendarCard(checkIns: _checkIns),
+                    MemberAttendanceCalendarCard(
+                      checkIns: _checkIns,
+                      ptSessionLogs: _ptSessionLogs,
+                    ),
                   ],
                 ),
               ),

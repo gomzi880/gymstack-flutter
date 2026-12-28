@@ -108,6 +108,8 @@ class LoginResponse {
 
 class Invoice {
   final int id;
+  final int? memberMembershipId;
+  final String? feeCategory;
   final String? date;
   final double amount;
   final double paidAmount;
@@ -117,6 +119,8 @@ class Invoice {
 
   Invoice({
     this.id = 0,
+    this.memberMembershipId,
+    this.feeCategory,
     this.date,
     this.amount = 0.0,
     this.paidAmount = 0.0,
@@ -128,6 +132,8 @@ class Invoice {
   factory Invoice.fromJson(Map<String, dynamic> json) {
     return Invoice(
       id: _toIntOrNull(json['id']) ?? 0,
+      memberMembershipId: _toIntOrNull(json['member_membership_id']),
+      feeCategory: json['fee_category']?.toString(),
       date: json['date']?.toString(),
       amount: _toDouble(json['amount']),
       paidAmount: _toDouble(json['paid_amount']),
@@ -140,6 +146,12 @@ class Invoice {
 
 class MemberMembershipRecord {
   final int id;
+  final int? membershipId;
+  final String planType;
+  final int? trainerId;
+  final String? trainerName;
+  final int? totalSessions;
+  final int? remainingSessions;
   final String? startDate;
   final String? endDate;
   final double totalAmount;
@@ -151,6 +163,12 @@ class MemberMembershipRecord {
 
   MemberMembershipRecord({
     this.id = 0,
+    this.membershipId,
+    this.planType = 'GYM',
+    this.trainerId,
+    this.trainerName,
+    this.totalSessions,
+    this.remainingSessions,
     this.startDate,
     this.endDate,
     this.totalAmount = 0.0,
@@ -161,10 +179,24 @@ class MemberMembershipRecord {
     this.durationMonths = 1,
   });
 
+  bool get isPt => planType.toUpperCase() == 'PT';
+
   factory MemberMembershipRecord.fromJson(Map<String, dynamic> json) {
     final pkg = json['membership'];
+    final trn = json['trainer'];
+    final rawType = (json['plan_type'] ?? (pkg is Map ? pkg['plan_type'] : null))
+            ?.toString()
+            .toUpperCase() ??
+        'GYM';
     return MemberMembershipRecord(
       id: (json['id'] as num?)?.toInt() ?? 0,
+      membershipId: _toIntOrNull(json['membership_id']),
+      planType: rawType == 'PT' ? 'PT' : 'GYM',
+      trainerId: _toIntOrNull(json['trainer_id']),
+      trainerName: trn is Map ? trn['name']?.toString() : null,
+      totalSessions: _toIntOrNull(json['total_sessions']) ??
+          (pkg is Map ? _toIntOrNull(pkg['total_sessions']) : null),
+      remainingSessions: _toIntOrNull(json['remaining_sessions']),
       startDate: json['start_date']?.toString(),
       endDate: json['end_date']?.toString(),
       totalAmount: _toDouble(json['total_amount']),
@@ -218,6 +250,7 @@ class Member {
   final String? imagePath;
   final List<Invoice>? invoices;
   final List<MemberMembershipRecord>? memberMemberships;
+  final List<PtSessionLog>? ptSessionLogs;
   final List<MemberCheckInRecord>? checkIns;
   final List<BodyMeasurement>? bodyMeasurements;
   final WorkoutPlan? workoutPlan;
@@ -245,6 +278,7 @@ class Member {
     this.imagePath,
     this.invoices,
     this.memberMemberships,
+    this.ptSessionLogs,
     this.checkIns,
     this.bodyMeasurements,
     this.workoutPlan,
@@ -256,6 +290,8 @@ class Member {
   factory Member.fromJson(Map<String, dynamic> json) {
     final rawMemberships = (json['member_memberships'] as List?) ??
         (json['memberMemberships'] as List?);
+    final rawPtLogs = (json['pt_session_logs'] as List?) ??
+        (json['ptSessionLogs'] as List?);
     final rawCheckIns =
         (json['check_ins'] as List?) ?? (json['checkIns'] as List?);
     return Member(
@@ -286,6 +322,10 @@ class Member {
           ?.whereType<Map>()
           .map((e) => MemberMembershipRecord.fromJson(
               Map<String, dynamic>.from(e)))
+          .toList(),
+      ptSessionLogs: rawPtLogs
+          ?.whereType<Map>()
+          .map((e) => PtSessionLog.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       checkIns: rawCheckIns
           ?.whereType<Map>()
@@ -340,23 +380,35 @@ class StatsDetails {
   final int totalMembers;
   final int activeMembers;
   final double revenueCollected;
+  final double gymRevenue;
+  final double ptRevenue;
+  final double monthlyRevenue;
+  final double monthlyGymRevenue;
+  final double monthlyPtRevenue;
   final double netProfit;
   final double totalInvoiced;
   final double totalExpenses;
   final int expiringMemberships;
   final double memberGrowthPct;
   final int todayCheckins;
+  final int ptAlertsCount;
 
   StatsDetails({
     this.totalMembers = 0,
     this.activeMembers = 0,
     this.revenueCollected = 0.0,
+    this.gymRevenue = 0.0,
+    this.ptRevenue = 0.0,
+    this.monthlyRevenue = 0.0,
+    this.monthlyGymRevenue = 0.0,
+    this.monthlyPtRevenue = 0.0,
     this.netProfit = 0.0,
     this.totalInvoiced = 0.0,
     this.totalExpenses = 0.0,
     this.expiringMemberships = 0,
     this.memberGrowthPct = 0.0,
     this.todayCheckins = 0,
+    this.ptAlertsCount = 0,
   });
 
   factory StatsDetails.fromJson(Map<String, dynamic> json) {
@@ -364,26 +416,43 @@ class StatsDetails {
       totalMembers: _toIntOrNull(json['total_members']) ?? 0,
       activeMembers: _toIntOrNull(json['active_members']) ?? 0,
       revenueCollected: _toDouble(json['revenue_collected']),
+      gymRevenue: _toDouble(json['gym_revenue']),
+      ptRevenue: _toDouble(json['pt_revenue']),
+      monthlyRevenue: _toDouble(json['monthly_revenue']),
+      monthlyGymRevenue: _toDouble(json['monthly_gym_revenue']),
+      monthlyPtRevenue: _toDouble(json['monthly_pt_revenue']),
       netProfit: _toDouble(json['net_profit']),
       totalInvoiced: _toDouble(json['total_invoiced']),
       totalExpenses: _toDouble(json['total_expenses']),
       expiringMemberships: _toIntOrNull(json['expiring_memberships']) ?? 0,
       memberGrowthPct: _toDouble(json['member_growth_pct']),
       todayCheckins: _toIntOrNull(json['today_checkins']) ?? 0,
+      ptAlertsCount: _toIntOrNull(json['pt_alerts_count']) ?? 0,
     );
   }
 }
 
 class DashboardStatsResponse {
   final StatsDetails? stats;
+  final List<PtLowSessionAlert> ptLowSessionAlerts;
 
-  DashboardStatsResponse({this.stats});
+  DashboardStatsResponse({
+    this.stats,
+    this.ptLowSessionAlerts = const [],
+  });
 
   factory DashboardStatsResponse.fromJson(Map<String, dynamic> json) {
+    final rawPtAlerts = json['pt_low_session_alerts'] as List?;
     return DashboardStatsResponse(
       stats: json['stats'] is Map<String, dynamic>
           ? StatsDetails.fromJson(json['stats'] as Map<String, dynamic>)
           : null,
+      ptLowSessionAlerts: rawPtAlerts
+              ?.whereType<Map>()
+              .map((e) =>
+                  PtLowSessionAlert.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
     );
   }
 }
@@ -393,6 +462,11 @@ class MembershipPlan {
   final int? gymId;
   final bool isMaster;
   final String name;
+  final String planType;
+  final int? trainerId;
+  final String? trainerName;
+  final int? totalSessions;
+  final int? remainingSessions;
   final double price;
   final int durationMonths;
   final String? description;
@@ -402,12 +476,18 @@ class MembershipPlan {
     this.gymId,
     this.isMaster = false,
     this.name = '',
+    this.planType = 'GYM',
+    this.trainerId,
+    this.trainerName,
+    this.totalSessions,
+    this.remainingSessions,
     this.price = 0.0,
     this.durationMonths = 1,
     this.description,
   });
 
   bool get isMasterPlan => isMaster || gymId == null;
+  bool get isPt => planType.toUpperCase() == 'PT';
 
   factory MembershipPlan.fromJson(Map<String, dynamic> json) {
     final parsedGymId = _toIntOrNull(json['gym_id']);
@@ -416,11 +496,19 @@ class MembershipPlan {
         rawMaster == 1 ||
         rawMaster == '1' ||
         parsedGymId == null;
+    final trn = json['trainer'];
+    final pType =
+        json['plan_type']?.toString().toUpperCase() == 'PT' ? 'PT' : 'GYM';
     return MembershipPlan(
       id: _toIntOrNull(json['id']) ?? 0,
       gymId: parsedGymId,
       isMaster: masterFlag,
       name: json['name']?.toString() ?? '',
+      planType: pType,
+      trainerId: _toIntOrNull(json['trainer_id']),
+      trainerName: trn is Map ? trn['name']?.toString() : null,
+      totalSessions: _toIntOrNull(json['total_sessions']),
+      remainingSessions: _toIntOrNull(json['remaining_sessions']),
       price: _toDouble(json['price']),
       durationMonths: _toIntOrNull(json['duration']) ?? 1,
       description: json['description']?.toString(),
@@ -432,6 +520,9 @@ class MembershipPlan {
         if (gymId != null) 'gym_id': gymId,
         'is_master': isMaster,
         'name': name,
+        'plan_type': planType,
+        if (trainerId != null) 'trainer_id': trainerId,
+        if (totalSessions != null) 'total_sessions': totalSessions,
         'price': price,
         'duration': durationMonths,
         'description': description,
@@ -725,6 +816,10 @@ class MemberProfileResponse {
   final Member? member;
   final WorkoutPlan? workoutPlan;
   final DietPlan? dietPlan;
+  final List<MemberMembershipRecord> memberships;
+  final MemberMembershipRecord? activeGymMembership;
+  final MemberMembershipRecord? activePtMembership;
+  final List<PtSessionLog> ptSessionLogs;
   final List<Invoice> invoices;
   final List<MemberCheckInRecord> checkIns;
   final int occupancyPct;
@@ -736,6 +831,10 @@ class MemberProfileResponse {
     this.member,
     this.workoutPlan,
     this.dietPlan,
+    this.memberships = const [],
+    this.activeGymMembership,
+    this.activePtMembership,
+    this.ptSessionLogs = const [],
     this.invoices = const [],
     this.checkIns = const [],
     this.occupancyPct = 0,
@@ -747,6 +846,28 @@ class MemberProfileResponse {
     final parsedMember = json['member'] is Map<String, dynamic>
         ? Member.fromJson(json['member'] as Map<String, dynamic>)
         : null;
+    final rawMemberships = json['memberships'] as List?;
+    final topMemberships = rawMemberships
+            ?.whereType<Map>()
+            .map((e) =>
+                MemberMembershipRecord.fromJson(Map<String, dynamic>.from(e)))
+            .toList() ??
+        [];
+    final resolvedMemberships = topMemberships.isNotEmpty
+        ? topMemberships
+        : (parsedMember?.memberMemberships ?? const <MemberMembershipRecord>[]);
+
+    final rawPtLogs =
+        (json['pt_session_logs'] as List?) ?? (json['ptSessionLogs'] as List?);
+    final topPtLogs = rawPtLogs
+            ?.whereType<Map>()
+            .map((e) => PtSessionLog.fromJson(Map<String, dynamic>.from(e)))
+            .toList() ??
+        [];
+    final resolvedPtLogs = topPtLogs.isNotEmpty
+        ? topPtLogs
+        : (parsedMember?.ptSessionLogs ?? const <PtSessionLog>[]);
+
     final rawInvoices = json['invoices'] as List?;
     final topInvoices = rawInvoices
             ?.whereType<Map>()
@@ -780,6 +901,18 @@ class MemberProfileResponse {
       dietPlan: json['diet_plan'] is Map<String, dynamic>
           ? DietPlan.fromJson(json['diet_plan'] as Map<String, dynamic>)
           : null,
+      memberships: resolvedMemberships,
+      activeGymMembership: json['active_gym_membership'] is Map
+          ? MemberMembershipRecord.fromJson(
+              Map<String, dynamic>.from(json['active_gym_membership'] as Map),
+            )
+          : null,
+      activePtMembership: json['active_pt_membership'] is Map
+          ? MemberMembershipRecord.fromJson(
+              Map<String, dynamic>.from(json['active_pt_membership'] as Map),
+            )
+          : null,
+      ptSessionLogs: resolvedPtLogs,
       invoices: resolvedInvoices,
       checkIns: resolvedCheckIns,
       occupancyPct: _toIntOrNull(json['occupancy_pct']) ?? 0,
@@ -923,4 +1056,320 @@ double _toDouble(dynamic value) {
   if (value == null) return 0.0;
   if (value is num) return value.toDouble();
   return double.tryParse(value.toString()) ?? 0.0;
+}
+
+class TrainerProfile {
+  final int id;
+  final int? gymId;
+  final String trainerCode;
+  final String name;
+  final int? age;
+  final double? experienceYears;
+  final String? photoUrl;
+  final String mobile;
+  final String? email;
+  final String? shiftName;
+  final String? shiftTiming;
+  final double commissionPercent;
+  final String status;
+  final int assignedMembersCount;
+  final int activeSessionsLeft;
+  final int completedSessionsMonth;
+  final double commissionEarnings;
+
+  TrainerProfile({
+    this.id = 0,
+    this.gymId,
+    this.trainerCode = '',
+    this.name = '',
+    this.age,
+    this.experienceYears,
+    this.photoUrl,
+    this.mobile = '',
+    this.email,
+    this.shiftName,
+    this.shiftTiming,
+    this.commissionPercent = 0.0,
+    this.status = 'ACTIVE',
+    this.assignedMembersCount = 0,
+    this.activeSessionsLeft = 0,
+    this.completedSessionsMonth = 0,
+    this.commissionEarnings = 0.0,
+  });
+
+  factory TrainerProfile.fromJson(Map<String, dynamic> json) {
+    return TrainerProfile(
+      id: _toIntOrNull(json['id']) ?? 0,
+      gymId: _toIntOrNull(json['gym_id']),
+      trainerCode: json['trainer_code']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      age: _toIntOrNull(json['age']),
+      experienceYears: json['experience_years'] != null
+          ? _toDouble(json['experience_years'])
+          : null,
+      photoUrl: json['photo_url']?.toString(),
+      mobile: json['mobile']?.toString() ?? '',
+      email: json['email']?.toString(),
+      shiftName: json['shift_name']?.toString(),
+      shiftTiming: json['shift_timing']?.toString(),
+      commissionPercent: _toDouble(json['commission_percent']),
+      status: json['status']?.toString() ?? 'ACTIVE',
+      assignedMembersCount: _toIntOrNull(json['assigned_members_count']) ?? 0,
+      activeSessionsLeft: _toIntOrNull(json['active_sessions_left']) ?? 0,
+      completedSessionsMonth:
+          _toIntOrNull(json['completed_sessions_month']) ?? 0,
+      commissionEarnings: _toDouble(json['commission_earnings']),
+    );
+  }
+}
+
+class TrainerAssignedSub {
+  final int id;
+  final int memberId;
+  final String memberName;
+  final String? memberMobile;
+  final String? memberImage;
+  final String planName;
+  final String status;
+  final String? startDate;
+  final String? endDate;
+  final int? totalSessions;
+  final int? remainingSessions;
+
+  TrainerAssignedSub({
+    this.id = 0,
+    this.memberId = 0,
+    this.memberName = '',
+    this.memberMobile,
+    this.memberImage,
+    this.planName = 'PT Plan',
+    this.status = 'Active',
+    this.startDate,
+    this.endDate,
+    this.totalSessions,
+    this.remainingSessions,
+  });
+
+  factory TrainerAssignedSub.fromJson(Map<String, dynamic> json) {
+    final m = json['member'];
+    final pkg = json['membership'];
+    return TrainerAssignedSub(
+      id: _toIntOrNull(json['id']) ?? 0,
+      memberId: _toIntOrNull(json['member_id']) ??
+          (m is Map ? (_toIntOrNull(m['id']) ?? 0) : 0),
+      memberName: json['member_name']?.toString() ??
+          (m is Map ? m['name']?.toString() : null) ??
+          'Member',
+      memberMobile: json['member_mobile']?.toString() ??
+          (m is Map ? (m['mobile'] ?? m['phone'])?.toString() : null),
+      memberImage: json['member_image']?.toString() ??
+          (m is Map ? m['image_path']?.toString() : null),
+      planName: json['plan_name']?.toString() ??
+          (pkg is Map ? pkg['name']?.toString() : null) ??
+          'PT Plan',
+      status: json['status']?.toString() ?? 'Active',
+      startDate: json['start_date']?.toString(),
+      endDate: json['end_date']?.toString(),
+      totalSessions: _toIntOrNull(json['total_sessions']),
+      remainingSessions: _toIntOrNull(json['remaining_sessions']),
+    );
+  }
+}
+
+class PtSessionLog {
+  final int id;
+  final int memberId;
+  final int membershipId;
+  final int trainerId;
+  final String? trainerName;
+  final String? memberName;
+  final String? planName;
+  final String? sessionDate;
+  final String status;
+  final String? notes;
+
+  PtSessionLog({
+    this.id = 0,
+    this.memberId = 0,
+    this.membershipId = 0,
+    this.trainerId = 0,
+    this.trainerName,
+    this.memberName,
+    this.planName,
+    this.sessionDate,
+    this.status = 'COMPLETED',
+    this.notes,
+  });
+
+  factory PtSessionLog.fromJson(Map<String, dynamic> json) {
+    final trn = json['trainer'];
+    final mbr = json['member'];
+    final mm = json['member_membership'];
+    final pkg = mm is Map ? mm['membership'] : null;
+    return PtSessionLog(
+      id: _toIntOrNull(json['id']) ?? 0,
+      memberId: _toIntOrNull(json['member_id']) ?? 0,
+      membershipId: _toIntOrNull(json['membership_id']) ?? 0,
+      trainerId: _toIntOrNull(json['trainer_id']) ?? 0,
+      trainerName: json['trainer_name']?.toString() ??
+          (trn is Map ? trn['name']?.toString() : null),
+      memberName: json['member_name']?.toString() ??
+          (mbr is Map ? mbr['name']?.toString() : null),
+      planName: json['plan_name']?.toString() ??
+          (pkg is Map ? pkg['name']?.toString() : null),
+      sessionDate: json['session_date']?.toString(),
+      status: json['status']?.toString().toUpperCase() ?? 'COMPLETED',
+      notes: json['notes']?.toString(),
+    );
+  }
+}
+
+class PtLowSessionAlert {
+  final int memberMembershipId;
+  final int memberId;
+  final String memberName;
+  final String? memberMobile;
+  final String planName;
+  final int? trainerId;
+  final String? trainerName;
+  final int? remainingSessions;
+  final int? totalSessions;
+  final String? endDate;
+  final int daysLeft;
+  final String? alertReason;
+
+  PtLowSessionAlert({
+    this.memberMembershipId = 0,
+    this.memberId = 0,
+    this.memberName = '',
+    this.memberMobile,
+    this.planName = 'PT Plan',
+    this.trainerId,
+    this.trainerName,
+    this.remainingSessions,
+    this.totalSessions,
+    this.endDate,
+    this.daysLeft = 0,
+    this.alertReason,
+  });
+
+  factory PtLowSessionAlert.fromJson(Map<String, dynamic> json) {
+    return PtLowSessionAlert(
+      memberMembershipId: _toIntOrNull(json['member_membership_id']) ?? 0,
+      memberId: _toIntOrNull(json['member_id']) ?? 0,
+      memberName: json['member_name']?.toString() ?? 'Member',
+      memberMobile: json['member_mobile']?.toString(),
+      planName: json['plan_name']?.toString() ?? 'PT Plan',
+      trainerId: _toIntOrNull(json['trainer_id']),
+      trainerName: json['trainer_name']?.toString(),
+      remainingSessions: _toIntOrNull(json['remaining_sessions']),
+      totalSessions: _toIntOrNull(json['total_sessions']),
+      endDate: json['end_date']?.toString(),
+      daysLeft: _toIntOrNull(json['days_left']) ?? 0,
+      alertReason: json['alert_reason']?.toString(),
+    );
+  }
+}
+
+class TrainerDetailsResponse {
+  final TrainerProfile trainer;
+  final List<TrainerAssignedSub> ptSubscriptions;
+  final List<PtSessionLog> sessionLogs;
+
+  TrainerDetailsResponse({
+    required this.trainer,
+    this.ptSubscriptions = const [],
+    this.sessionLogs = const [],
+  });
+
+  factory TrainerDetailsResponse.fromJson(Map<String, dynamic> json) {
+    final rawSubs = json['pt_subscriptions'] as List?;
+    final rawLogs = json['session_logs'] as List?;
+    return TrainerDetailsResponse(
+      trainer: TrainerProfile.fromJson(
+        Map<String, dynamic>.from(json['trainer'] as Map),
+      ),
+      ptSubscriptions: rawSubs
+              ?.whereType<Map>()
+              .map((e) =>
+                  TrainerAssignedSub.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      sessionLogs: rawLogs
+              ?.whereType<Map>()
+              .map((e) => PtSessionLog.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+    );
+  }
+}
+
+class TrainerLoginResponse {
+  final bool success;
+  final String? accessToken;
+  final TrainerProfile? trainer;
+  final GymDetails? gym;
+  final String? message;
+
+  TrainerLoginResponse({
+    this.success = false,
+    this.accessToken,
+    this.trainer,
+    this.gym,
+    this.message,
+  });
+
+  factory TrainerLoginResponse.fromJson(Map<String, dynamic> json) {
+    return TrainerLoginResponse(
+      success: json['success'] == true || json['access_token'] != null,
+      accessToken: json['access_token']?.toString(),
+      trainer: json['trainer'] is Map
+          ? TrainerProfile.fromJson(
+              Map<String, dynamic>.from(json['trainer'] as Map),
+            )
+          : null,
+      gym: json['gym'] is Map
+          ? GymDetails.fromJson(Map<String, dynamic>.from(json['gym'] as Map))
+          : null,
+      message: json['message']?.toString(),
+    );
+  }
+}
+
+class TrainerDashboardResponse {
+  final TrainerProfile trainer;
+  final GymDetails? gym;
+  final List<TrainerAssignedSub> assignedMembers;
+  final List<PtSessionLog> recentSessions;
+
+  TrainerDashboardResponse({
+    required this.trainer,
+    this.gym,
+    this.assignedMembers = const [],
+    this.recentSessions = const [],
+  });
+
+  factory TrainerDashboardResponse.fromJson(Map<String, dynamic> json) {
+    final rawMembers = json['assigned_members'] as List?;
+    final rawLogs = json['recent_sessions'] as List?;
+    return TrainerDashboardResponse(
+      trainer: TrainerProfile.fromJson(
+        Map<String, dynamic>.from(json['trainer'] as Map),
+      ),
+      gym: json['gym'] is Map
+          ? GymDetails.fromJson(Map<String, dynamic>.from(json['gym'] as Map))
+          : null,
+      assignedMembers: rawMembers
+              ?.whereType<Map>()
+              .map((e) =>
+                  TrainerAssignedSub.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      recentSessions: rawLogs
+              ?.whereType<Map>()
+              .map((e) => PtSessionLog.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+    );
+  }
 }

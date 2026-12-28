@@ -91,6 +91,46 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         }
+      } else if (widget.role == 'trainer') {
+        final res = await ApiService.instance.trainerLogin(identifier, password);
+        if (!mounted) return;
+        setState(() => _loading = false);
+
+        if (res.accessToken != null &&
+            res.accessToken!.isNotEmpty &&
+            res.trainer != null) {
+          final trn = res.trainer!;
+          final session = UserSession(
+            authToken: res.accessToken,
+            userName: trn.name,
+            userRole: 'trainer',
+            gymName: res.gym?.name ?? 'GymStack',
+            memberId: 0,
+            trainerId: trn.id,
+            trainerCode: trn.trainerCode,
+            shiftName: trn.shiftName,
+            shiftTiming: trn.shiftTiming,
+            loginIdentifier: identifier,
+            gymLogoUrl: res.gym?.logo,
+          );
+          await SessionService.instance.saveSession(session);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Trainer Login Successful!')),
+          );
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => MainShellScreen(session: session)),
+            (_) => false,
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                res.message ?? 'Invalid trainer credentials.',
+              ),
+            ),
+          );
+        }
       } else {
         final res = await ApiService.instance.login(identifier, password);
         if (!mounted) return;
@@ -137,6 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isMember = widget.role == 'member';
+    final isTrainer = widget.role == 'trainer';
     final bgAsset = isMember
         ? 'assets/images/welcome_member_hero.png'
         : 'assets/images/welcome_owner_hero.png';
@@ -268,8 +309,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? TextInputType.text
                           : TextInputType.emailAddress,
                       decoration: InputDecoration(
-                        labelText:
-                            isMember ? 'Member ID or Phone' : 'Email or Phone Number',
+                        labelText: isMember
+                            ? 'Member ID or Phone'
+                            : (isTrainer
+                                ? 'Mobile, Email, or Trainer Code'
+                                : 'Email or Phone Number'),
                         errorText: _identifierError,
                       ),
                     ),
@@ -325,7 +369,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-              if (!isMember) ...[
+              if (!isMember && !isTrainer) ...[
                 const SizedBox(height: 24),
                 Center(
                   child: TextButton(

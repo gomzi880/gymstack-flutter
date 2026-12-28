@@ -55,6 +55,7 @@ class _OverviewTabState extends State<OverviewTab>
   int _mixTotal = 0;
   List<NotificationItem> _ownerNotifications = [];
   List<Member> _expiringMembers = [];
+  List<PtLowSessionAlert> _ptAlerts = [];
   SubscriptionSummary? _subscription;
 
   @override
@@ -186,6 +187,7 @@ class _OverviewTabState extends State<OverviewTab>
         _mixTotal = plans.length;
         _ownerNotifications = ownerAlerts;
         _expiringMembers = expiring;
+        _ptAlerts = statsRes.ptLowSessionAlerts;
         if (subscriptionSummary != null) {
           _subscription = subscriptionSummary;
         }
@@ -624,6 +626,8 @@ class _OverviewTabState extends State<OverviewTab>
                     value: AppDateUtils.formatINR(monthlyRev, decimals: 0),
                     valueSize: 22,
                     trailingIcon: Icons.trending_up_rounded,
+                    subtitle:
+                        'Gym: ${AppDateUtils.formatINR(_stats?.monthlyGymRevenue ?? _stats?.gymRevenue ?? 0, decimals: 0)} • PT: ${AppDateUtils.formatINR(_stats?.monthlyPtRevenue ?? _stats?.ptRevenue ?? 0, decimals: 0)}',
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -745,6 +749,9 @@ class _OverviewTabState extends State<OverviewTab>
             const SizedBox(height: 16),
             // Expiring Soon (Next 7 Days) Card
             _buildExpiringSoonCard(),
+            const SizedBox(height: 16),
+            // PT Expiring / Low Sessions (< 3 Left) Alert Card
+            _buildPtLowSessionAlertsCard(),
             const SizedBox(height: 16),
             // Membership Mix Panel (Dynamic, hides empty placeholders)
             Material(
@@ -1242,6 +1249,145 @@ class _OverviewTabState extends State<OverviewTab>
     );
   }
 
+  Widget _buildPtLowSessionAlertsCard() {
+    return Material(
+      color: AppColors.welcomeSurfaceLowest,
+      elevation: 2,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.fitness_center_rounded,
+                  size: 18,
+                  color: AppColors.warningYellow,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'PT EXPIRING / LOW SESSIONS (< 3)',
+                    style: TextStyle(
+                      color: AppColors.welcomeTextMain,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                if (_ptAlerts.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFECDCA)),
+                    ),
+                    child: Text(
+                      '${_ptAlerts.length}',
+                      style: const TextStyle(
+                        color: Color(0xFFB42318),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_ptAlerts.isEmpty)
+              const Text(
+                'All PT members have 3+ sessions and valid dates.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+              )
+            else
+              ..._ptAlerts.take(5).map((item) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            MemberDetailsScreen(memberId: item.memberId),
+                      ),
+                    );
+                    if (mounted) _loadOverviewStats();
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFDF5),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFF4D38A)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.memberName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.welcomeTextMain,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                '${item.planName} • Trainer: ${item.trainerName ?? 'Unassigned'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3F2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            item.alertReason ?? 'Low PT',
+                            style: const TextStyle(
+                              color: Color(0xFFB42318),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildAlertCountCard() {
     final unreadCount = _ownerNotifications.length;
     final hasAlerts = unreadCount > 0;
@@ -1459,6 +1605,7 @@ class _MetricCard extends StatelessWidget {
   final double activeRatio;
   final IconData? trailingIcon;
   final String? actionPillText;
+  final String? subtitle;
 
   const _MetricCard({
     required this.title,
@@ -1470,6 +1617,7 @@ class _MetricCard extends StatelessWidget {
     this.activeRatio = 0.72,
     this.trailingIcon,
     this.actionPillText,
+    this.subtitle,
   });
 
   @override
@@ -1625,6 +1773,19 @@ class _MetricCard extends StatelessWidget {
                 ],
               ],
             ),
+            if (subtitle != null && subtitle!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.welcomeTextMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
       ),
