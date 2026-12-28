@@ -24,6 +24,18 @@ class LocalNotificationService {
     );
 
     await _plugin.initialize(initSettings);
+
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'gymstack_dues_channel',
+        'GymStack Notifications',
+        description: 'Attendance confirmations and payment alerts',
+        importance: Importance.high,
+      ),
+    );
+
     _initialized = true;
   }
 

@@ -18,16 +18,16 @@ class AppColors {
   static const Color successSoftBg = Color(0xFFECFDF5);
   static const Color successSoftBorder = Color(0xFFA7F3D0);
   static const Color errorRed = Color(0xFFB42318); // Soft Eye-Friendly Rose-Red
-  static const Color warningYellow = Color(0xFFC58B2A); // Warm Amber/Gold Highlight
+  static const Color warningYellow = Color(0xFFCC8915); // Warm Amber/Gold Highlight
   static const Color bottomNavActive = Color(0xFFFBBF24); // High-Contrast Luminous Amber on Dark Navy
   static const Color bottomNavInactive = Color(0xFFCBD5E1); // Clean Light Slate on Dark Navy
   static const Color slateDeep = Color(0xFF0F172A);
-  static const Color goldMetallic = Color(0xFFC58B2A);
+  static const Color goldMetallic = Color(0xFFCC8915);
 
   // Dashboard & Bento Tokens
   static const Color welcomeBg = Color(0xFFF6F8FC);
   static const Color welcomePrimary = Color(0xFF162839);
-  static const Color welcomePrimaryContainer = Color(0xFFC58B2A); // Warm Amber/Gold CTA
+  static const Color welcomePrimaryContainer = Color(0xFFCC8915); // Warm Amber/Gold CTA
   static const Color welcomeTextMain = Color(0xFF0B1C30);
   static const Color welcomeTextMuted = Color(0xFF475467);
   static const Color welcomeSurfaceContainer = Color(0xFFEEF2F7);

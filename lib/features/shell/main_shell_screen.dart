@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/member_cart_service.dart';
+import '../../core/services/push_notification_service.dart';
 import '../../core/services/session_service.dart';
 import '../auth/welcome_screen.dart';
 import '../owner/gym_profile_screen.dart';
@@ -70,6 +71,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   _MemberTab _memberTab = _MemberTab.dashboard;
   int _ownerAlertCount = 0;
   Timer? _alertPollTimer;
+  StreamSubscription? _pushSub;
 
   void _onSessionChanged() {
     final latest = SessionService.instance.sessionNotifier.value;
@@ -83,6 +85,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
     super.initState();
     _session = widget.session;
     SessionService.instance.sessionNotifier.addListener(_onSessionChanged);
+    PushNotificationService.instance.syncSession(_session);
+    _pushSub = PushNotificationService.instance.onForegroundMessage.listen((_) {
+      if (!_session.isMember && mounted) {
+        _refreshOwnerAlerts();
+      }
+    });
     if (!_session.isMember) {
       _refreshOwnerAlerts();
       _refreshOwnerBranding();
@@ -96,6 +104,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   void dispose() {
     SessionService.instance.sessionNotifier.removeListener(_onSessionChanged);
+    _pushSub?.cancel();
     _alertPollTimer?.cancel();
     super.dispose();
   }
@@ -188,6 +197,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   Future<void> _logout() async {
+    try {
+      await PushNotificationService.instance.unregisterSession(_session);
+    } catch (_) {}
     if (!_session.isMember) {
       try {
         await ApiService.instance.logout();

@@ -814,6 +814,42 @@ class ApiService {
     return SimpleResponse(success: (res.statusCode ?? 200) < 400);
   }
 
+  Future<void> registerOwnerDeviceToken({
+    required String token,
+    String platform = 'android',
+  }) async {
+    await _dio.post(
+      'device-tokens',
+      data: {'token': token, 'platform': platform},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+  }
+
+  Future<void> registerMemberDeviceToken({
+    required int memberId,
+    required String token,
+    String platform = 'android',
+  }) async {
+    await _dio.post(
+      'member-portal/device-token',
+      data: {'member_id': memberId, 'token': token, 'platform': platform},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+  }
+
+  Future<void> removeDeviceToken({
+    required String token,
+    required bool isMember,
+  }) async {
+    final endpoint =
+        isMember ? 'member-portal/device-token/remove' : 'device-tokens/remove';
+    await _dio.post(
+      endpoint,
+      data: {'token': token},
+      options: Options(validateStatus: (s) => s != null && s < 500),
+    );
+  }
+
   static String _extractServerMessage(dynamic data, int statusCode) {
     if (data is Map) {
       if (data['errors'] is Map && (data['errors'] as Map).isNotEmpty) {

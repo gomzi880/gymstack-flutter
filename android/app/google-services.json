@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "789294128129",
+    "project_id": "gym-stack-ea40c",
+    "storage_bucket": "gym-stack-ea40c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:789294128129:android:1a19f7d41a86a3065c7400",
+        "android_client_info": {
+          "package_name": "com.gymstack.android"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPEQIxe-FpQ0DoZO88-mueF1YRO708RVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:789294128129:android:2b567eeafa008ee85c7400",
+        "android_client_info": {
+          "package_name": "com.gymstack.flutte"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPEQIxe-FpQ0DoZO88-mueF1YRO708RVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:789294128129:android:9777c028d36101475c7400",
+        "android_client_info": {
+          "package_name": "com.gymstack.flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPEQIxe-FpQ0DoZO88-mueF1YRO708RVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
