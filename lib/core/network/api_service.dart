@@ -1026,6 +1026,7 @@ class ApiService {
       data: {
         'member_id': memberId,
         'member_membership_id': memberMembershipId,
+        'membership_id': memberMembershipId,
         if (trainerId != null) 'trainer_id': trainerId,
         'session_date': sessionDate,
         'status': status,
@@ -1072,6 +1073,7 @@ class ApiService {
   }
 
   Future<SimpleResponse> trainerRecordSession({
+    int? memberId,
     required int memberMembershipId,
     required String sessionDate,
     required String status,
@@ -1080,7 +1082,9 @@ class ApiService {
     final res = await _dio.post(
       'trainer-portal/sessions',
       data: {
+        if (memberId != null && memberId > 0) 'member_id': memberId,
         'member_membership_id': memberMembershipId,
+        'membership_id': memberMembershipId,
         'session_date': sessionDate,
         'status': status,
         if (notes != null && notes.isNotEmpty) 'notes': notes,

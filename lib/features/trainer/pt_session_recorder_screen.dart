@@ -80,6 +80,7 @@ class _PtSessionRecorderScreenState extends State<PtSessionRecorderScreen> {
       final notes = _notesCtrl.text.trim();
       final res = widget.isTrainerPortal
           ? await ApiService.instance.trainerRecordSession(
+              memberId: target.memberId,
               memberMembershipId: target.id,
               sessionDate: dateStr,
               status: _status,

@@ -312,7 +312,11 @@ void main() {
       );
       await tester.pump();
 
-      await tester.scrollUntilVisible(find.text('Change Password'), 300);
+      await tester.scrollUntilVisible(
+        find.text('Change Password'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Change Password'));
       await tester.pumpAndSettle();
 
@@ -1493,10 +1497,11 @@ void main() {
         await tester.pump();
         expect(find.text('ELITE MEMBER'), findsNothing);
         expect(find.textContaining('Powerhouse Training'), findsNothing);
-        expect(find.text('0%'), findsOneWidget);
+        expect(find.text('OCCUPANCY'), findsNothing);
+        expect(find.byType(MemberAttendanceCalendarCard), findsOneWidget);
         expect(find.text('PAYMENT HISTORY'), findsOneWidget);
         expect(find.byKey(const Key('member_view_all_payments_btn')), findsOneWidget);
-        expect(find.text('Attendance Calendar'), findsOneWidget);
+        expect(find.text('Attendance Calendar'), findsAtLeastNWidgets(1));
 
         // 3. MainShellScreen Drawer shows member's Gym Name + Online Store + Payment History + Order History + Attendance Calendar
         await tester.pumpWidget(
@@ -1671,10 +1676,33 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
         expect(find.byType(TrainerDashboardScreen), findsOneWidget);
+        expect(find.byType(BottomNavigationBar), findsOneWidget);
+        expect(find.byKey(const Key('trainer_member_search_field')), findsOneWidget);
         expect(find.text('MY SHIFT'), findsOneWidget);
         expect(find.text('Morning'), findsOneWidget);
         expect(find.text('ASSIGNED PT MEMBERS'), findsOneWidget);
         expect(find.text('Monthly Revenue'), findsNothing);
+
+        // Switch to Calendar tab on Trainer bottom navigation bar
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomNavigationBar),
+            matching: find.text('Calendar'),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Member-Wise PT Calendar'), findsOneWidget);
+
+        // Open Trainer side menu Drawer
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          find.descendant(
+            of: find.byType(Drawer),
+            matching: find.text('Record PT Session'),
+          ),
+          findsOneWidget,
+        );
 
         // 4. Full-screen AssignPlanScreen renders GYM & PT toggle + Back button
         await tester.pumpWidget(

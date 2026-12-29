@@ -1154,7 +1154,9 @@ class TrainerAssignedSub {
     final m = json['member'];
     final pkg = json['membership'];
     return TrainerAssignedSub(
-      id: _toIntOrNull(json['id']) ?? 0,
+      id: _toIntOrNull(json['id']) ??
+          _toIntOrNull(json['membership_record_id']) ??
+          0,
       memberId: _toIntOrNull(json['member_id']) ??
           (m is Map ? (_toIntOrNull(m['id']) ?? 0) : 0),
       memberName: json['member_name']?.toString() ??
@@ -1167,7 +1169,7 @@ class TrainerAssignedSub {
       planName: json['plan_name']?.toString() ??
           (pkg is Map ? pkg['name']?.toString() : null) ??
           'PT Plan',
-      status: json['status']?.toString() ?? 'Active',
+      status: (json['status'] ?? json['plan_status'])?.toString() ?? 'Active',
       startDate: json['start_date']?.toString(),
       endDate: json['end_date']?.toString(),
       totalSessions: _toIntOrNull(json['total_sessions']),
@@ -1350,12 +1352,40 @@ class TrainerDashboardResponse {
   });
 
   factory TrainerDashboardResponse.fromJson(Map<String, dynamic> json) {
+    final rawTrainer = json['trainer'] is Map
+        ? Map<String, dynamic>.from(json['trainer'] as Map)
+        : <String, dynamic>{};
+    final shift = json['shift'] is Map
+        ? Map<String, dynamic>.from(json['shift'] as Map)
+        : <String, dynamic>{};
+    final stats = json['stats'] is Map
+        ? Map<String, dynamic>.from(json['stats'] as Map)
+        : <String, dynamic>{};
+
+    final mergedTrainer = <String, dynamic>{
+      ...rawTrainer,
+      if (rawTrainer['shift_name'] == null && shift['shift_name'] != null)
+        'shift_name': shift['shift_name'],
+      if (rawTrainer['shift_timing'] == null && shift['shift_timing'] != null)
+        'shift_timing': shift['shift_timing'],
+      if (rawTrainer['assigned_members_count'] == null &&
+          stats['assigned_members_count'] != null)
+        'assigned_members_count': stats['assigned_members_count'],
+      if (rawTrainer['active_sessions_left'] == null &&
+          stats['active_sessions_left'] != null)
+        'active_sessions_left': stats['active_sessions_left'],
+      if (rawTrainer['completed_sessions_month'] == null &&
+          (stats['completed_this_month'] ?? stats['completed_sessions_month']) !=
+              null)
+        'completed_sessions_month':
+            stats['completed_this_month'] ?? stats['completed_sessions_month'],
+    };
+
     final rawMembers = json['assigned_members'] as List?;
-    final rawLogs = json['recent_sessions'] as List?;
+    final rawLogs =
+        (json['recent_sessions'] as List?) ?? (json['recent_logs'] as List?);
     return TrainerDashboardResponse(
-      trainer: TrainerProfile.fromJson(
-        Map<String, dynamic>.from(json['trainer'] as Map),
-      ),
+      trainer: TrainerProfile.fromJson(mergedTrainer),
       gym: json['gym'] is Map
           ? GymDetails.fromJson(Map<String, dynamic>.from(json['gym'] as Map))
           : null,

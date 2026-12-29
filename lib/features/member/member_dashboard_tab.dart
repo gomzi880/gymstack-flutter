@@ -134,7 +134,6 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
         : (member?.checkIns ?? const <MemberCheckInRecord>[]);
     final dueAmt = member?.dueAmount ?? 0.0;
     final avatarUrl = ImageUrlHelper.resolve(member?.imagePath);
-    final occupancyPct = _profile?.occupancyPct ?? 0;
     final gymTitle = (_profile?.gym?.name.trim().isNotEmpty ?? false)
         ? _profile!.gym!.name.trim()
         : (widget.session?.gymName.trim().isNotEmpty ?? false
@@ -261,37 +260,6 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                         ),
                       ],
                     ),
-                  ),
-                  Column(
-                    children: [
-                      const Text(
-                        'OCCUPANCY',
-                        style: TextStyle(
-                          color: AppColors.accentBlue,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Text(
-                          '$occupancyPct%',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -854,6 +822,11 @@ class _MemberDashboardTabState extends State<MemberDashboardTab> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 16),
+            MemberAttendanceCalendarCard(
+              checkIns: checkIns,
+              ptSessionLogs: _profile?.ptSessionLogs ?? const [],
             ),
             const SizedBox(height: 16),
 
