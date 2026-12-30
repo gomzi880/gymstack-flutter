@@ -10,6 +10,7 @@ import 'package:gymstack_flutter/core/utils/date_utils.dart';
 import 'package:gymstack_flutter/core/utils/html_utils.dart';
 import 'package:gymstack_flutter/core/utils/image_url_helper.dart';
 import 'package:gymstack_flutter/core/utils/password_strength.dart';
+import 'package:gymstack_flutter/core/utils/renewal_rollover.dart';
 import 'package:gymstack_flutter/core/utils/report_exporter.dart';
 import 'package:gymstack_flutter/core/utils/whatsapp_helper.dart';
 import 'package:gymstack_flutter/core/services/location_service.dart';
@@ -1778,6 +1779,134 @@ void main() {
         await tester.pump();
         expect(find.text('Add New Trainer'), findsOneWidget);
         expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+
+        // 8. RenewalRolloverHelper unit tests + AssignPlanScreen rollover preview
+        final refToday = DateTime(2026, 12, 30);
+        final gymActiveRollover = RenewalRolloverHelper.calculate(
+          existingPlans: [
+            MemberMembershipRecord(
+              id: 101,
+              planType: 'GYM',
+              endDate: '2027-01-09',
+              status: 'Active',
+            ),
+            MemberMembershipRecord(
+              id: 100,
+              planType: 'GYM',
+              endDate: '2027-02-01',
+              status: 'Rolled Over',
+            ),
+          ],
+          planType: 'GYM',
+          startDateText: '2026-12-30',
+          durationMonths: 1,
+          referenceDate: refToday,
+        );
+        expect(gymActiveRollover.carriedDays, 10);
+        expect(
+          RenewalRolloverHelper.formatYYYYMMDD(gymActiveRollover.endDate),
+          '2027-02-08',
+        );
+
+        final expiredNoRollover = RenewalRolloverHelper.calculate(
+          existingPlans: [
+            MemberMembershipRecord(
+              id: 102,
+              planType: 'GYM',
+              endDate: '2026-12-25',
+              status: 'Active',
+            ),
+          ],
+          planType: 'GYM',
+          startDateText: '2026-12-30',
+          durationMonths: 1,
+          referenceDate: refToday,
+        );
+        expect(expiredNoRollover.carriedDays, 0);
+        expect(
+          RenewalRolloverHelper.formatYYYYMMDD(expiredNoRollover.endDate),
+          '2027-01-29',
+        );
+
+        final ptActiveRollover = RenewalRolloverHelper.calculate(
+          existingPlans: [
+            MemberMembershipRecord(
+              id: 201,
+              planType: 'PT',
+              endDate: '2027-01-06',
+              totalSessions: 24,
+              remainingSessions: 5,
+              status: 'Active',
+            ),
+          ],
+          planType: 'PT',
+          startDateText: '2026-12-30',
+          durationMonths: 1,
+          baseSessions: 12,
+          referenceDate: refToday,
+        );
+        expect(ptActiveRollover.carriedDays, 7);
+        expect(ptActiveRollover.carriedSessions, 5);
+        expect(ptActiveRollover.finalSessions, 17);
+        expect(
+          RenewalRolloverHelper.formatYYYYMMDD(ptActiveRollover.endDate),
+          '2027-02-05',
+        );
+
+        final tenDaysAhead = DateTime.now().add(const Duration(days: 10));
+        final sevenDaysAhead = DateTime.now().add(const Duration(days: 7));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: AssignPlanScreen(
+              memberId: 9,
+              memberName: 'Priya Nair',
+              initialPlanType: 'GYM',
+              plans: [
+                MembershipPlan(
+                  id: 1,
+                  name: 'Gold Gym',
+                  price: 2000,
+                  durationMonths: 1,
+                  planType: 'GYM',
+                ),
+                MembershipPlan(
+                  id: 2,
+                  name: '24-Session PT',
+                  price: 8000,
+                  durationMonths: 1,
+                  planType: 'PT',
+                  totalSessions: 24,
+                ),
+              ],
+              existingPlans: [
+                MemberMembershipRecord(
+                  id: 10,
+                  planType: 'GYM',
+                  endDate: RenewalRolloverHelper.formatYYYYMMDD(tenDaysAhead),
+                  status: 'Active',
+                ),
+                MemberMembershipRecord(
+                  id: 11,
+                  planType: 'PT',
+                  endDate: RenewalRolloverHelper.formatYYYYMMDD(sevenDaysAhead),
+                  totalSessions: 12,
+                  remainingSessions: 5,
+                  status: 'Active',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Renewal Rollover Summary'), findsOneWidget);
+        expect(find.text('+10 Days'), findsOneWidget);
+
+        await tester.tap(find.text('Personal Training (PT)'));
+        await tester.pump();
+        expect(find.text('+7 Days • +5 Sessions'), findsOneWidget);
+        expect(find.text('29 (24 + 5 carried)'), findsOneWidget);
       },
     );
   });

@@ -397,6 +397,7 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
           memberName: _member?.name ?? 'Member',
           initialPlanType: initialPlanType,
           plans: _membershipPlans,
+          existingPlans: _member?.memberMemberships ?? const [],
         ),
       ),
     );
@@ -1638,11 +1639,19 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
     final allMemberships = member?.memberMemberships ?? [];
     final gymMemberships = allMemberships.where((m) => !m.isPt).toList();
     final ptMemberships = allMemberships.where((m) => m.isPt).toList();
-    final activeMembership = gymMemberships.isNotEmpty
-        ? gymMemberships.first
-        : (allMemberships.isNotEmpty ? allMemberships.first : null);
+    final activeMembership =
+        gymMemberships.cast<MemberMembershipRecord?>().firstWhere(
+                  (m) => (m!.status ?? 'Active') == 'Active',
+                  orElse: () =>
+                      gymMemberships.isNotEmpty ? gymMemberships.first : null,
+                ) ??
+            (allMemberships.isNotEmpty ? allMemberships.first : null);
     final activePtMembership =
-        ptMemberships.isNotEmpty ? ptMemberships.first : null;
+        ptMemberships.cast<MemberMembershipRecord?>().firstWhere(
+              (m) => (m!.status ?? 'Active') == 'Active',
+              orElse: () =>
+                  ptMemberships.isNotEmpty ? ptMemberships.first : null,
+            );
 
     // 1. Attendance Analytics
     final allowedDateKeys = _allowedCheckInDateKeys();
@@ -2317,40 +2326,44 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                             fontSize: 11.5,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () =>
-                                  _openLogPtSession(activePtMembership),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.warningYellow,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
+                        if ((activePtMembership.status ?? 'Active') !=
+                            'Rolled Over') ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () =>
+                                    _openLogPtSession(activePtMembership),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.warningYellow,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
+                                icon: const Icon(
+                                  Icons.playlist_add_check_rounded,
+                                  size: 15,
+                                ),
+                                label: const Text(
+                                  'Log Session',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                              icon: const Icon(
-                                Icons.playlist_add_check_rounded,
-                                size: 15,
-                              ),
-                              label: const Text(
-                                'Log Session',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -2994,7 +3007,9 @@ class _MemberDetailsScreenState extends State<MemberDetailsScreen> {
                         width: double.infinity,
                         child: _SecondaryActionBtn(
                           icon: Icons.fitness_center_rounded,
-                          label: 'Assign PT Plan',
+                          label: activePtMembership != null
+                              ? 'Renew PT Plan'
+                              : 'Assign PT Plan',
                           onTap: () => _openAssignPlanScreen('PT'),
                         ),
                       ),

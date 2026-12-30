@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/network/api_service.dart';
 import '../../core/utils/date_utils.dart';
+import '../../core/utils/renewal_rollover.dart';
 import '../../data/models/models.dart';
 
 /// Full-screen modal for assigning either a Gym Membership (`GYM`) or a
@@ -11,6 +12,7 @@ class AssignPlanScreen extends StatefulWidget {
   final String memberName;
   final String initialPlanType;
   final List<MembershipPlan> plans;
+  final List<MemberMembershipRecord> existingPlans;
 
   const AssignPlanScreen({
     super.key,
@@ -18,6 +20,7 @@ class AssignPlanScreen extends StatefulWidget {
     required this.memberName,
     this.initialPlanType = 'GYM',
     required this.plans,
+    this.existingPlans = const [],
   });
 
   @override
@@ -46,8 +49,28 @@ class _AssignPlanScreenState extends State<AssignPlanScreen> {
     _startDateCtrl = TextEditingController(text: AppDateUtils.todayDDMMYYYY());
     _payingCtrl = TextEditingController();
     _sessionsCtrl = TextEditingController(text: '12');
+    _startDateCtrl.addListener(_onRolloverFieldChanged);
+    _sessionsCtrl.addListener(_onRolloverFieldChanged);
     _syncDefaultPlan();
     _loadTrainers();
+  }
+
+  void _onRolloverFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  RenewalRolloverSummary? _computeRolloverSummary() {
+    final plan = _selectedPlan;
+    if (plan == null) return null;
+    final parsedSessions =
+        int.tryParse(_sessionsCtrl.text.trim()) ?? (plan.totalSessions ?? 0);
+    return RenewalRolloverHelper.calculate(
+      existingPlans: widget.existingPlans,
+      planType: _planType,
+      startDateText: _startDateCtrl.text.trim(),
+      durationMonths: plan.durationMonths,
+      baseSessions: _planType == 'PT' ? parsedSessions : 0,
+    );
   }
 
   void _syncDefaultPlan() {
@@ -348,6 +371,198 @@ class _AssignPlanScreenState extends State<AssignPlanScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                    Builder(
+                      builder: (context) {
+                        final summary = _computeRolloverSummary();
+                        if (summary == null) return const SizedBox.shrink();
+                        final hasRollover = summary.hasRollover;
+                        final bg = hasRollover
+                            ? const Color(0xFFECFDF3)
+                            : const Color(0xFFF8FAFC);
+                        final border = hasRollover
+                            ? const Color(0xFFABEFC6)
+                            : const Color(0xFFE2E8F0);
+                        final titleColor = hasRollover
+                            ? const Color(0xFF027A48)
+                            : AppColors.welcomeTextMain;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    hasRollover
+                                        ? Icons.event_available_rounded
+                                        : Icons.calendar_month_rounded,
+                                    size: 16,
+                                    color: titleColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      hasRollover
+                                          ? 'Renewal Rollover Summary'
+                                          : 'Calculated Plan Validity',
+                                      style: TextStyle(
+                                        color: titleColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                  if (hasRollover)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0F8F70),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        summary.planType == 'PT' &&
+                                                summary.carriedSessions > 0
+                                            ? '+${summary.carriedDays} Days • +${summary.carriedSessions} Sessions'
+                                            : '+${summary.carriedDays} Days',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Final Start Date',
+                                          style: TextStyle(
+                                            color: AppColors.welcomeTextMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          RenewalRolloverHelper.formatDDMMYYYY(
+                                            summary.startDate,
+                                          ),
+                                          style: const TextStyle(
+                                            color: AppColors.welcomeTextMain,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Final End Date',
+                                          style: TextStyle(
+                                            color: AppColors.welcomeTextMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          RenewalRolloverHelper.formatDDMMYYYY(
+                                            summary.endDate,
+                                          ),
+                                          style: const TextStyle(
+                                            color: Color(0xFF0F8F70),
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Carried Days',
+                                          style: TextStyle(
+                                            color: AppColors.welcomeTextMuted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${summary.carriedDays} Days',
+                                          style: TextStyle(
+                                            color: summary.carriedDays > 0
+                                                ? const Color(0xFF0F8F70)
+                                                : AppColors.welcomeTextMain,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (summary.planType == 'PT')
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Final PT Sessions',
+                                            style: TextStyle(
+                                              color: AppColors.welcomeTextMuted,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            summary.carriedSessions > 0
+                                                ? '${summary.finalSessions} (${summary.baseSessions} + ${summary.carriedSessions} carried)'
+                                                : '${summary.finalSessions ?? 0}',
+                                            style: const TextStyle(
+                                              color: Color(0xFFCC8814),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                     TextField(
                       controller: _payingCtrl,
                       keyboardType:
